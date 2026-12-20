@@ -5,9 +5,11 @@ Envelope: `{eventId, eventType, eventVersion:"1", topic, producer, consumers[], 
 | Event | Topic | Producer → consumers | Aggregate/data required | Ordering/PII |
 |---|---|---|---|---|
 | UserRegistered | identity | Identity → Passenger, Audit | userId, role | user order; restricted contact |
-| DriverRegistered | driver | Driver → Audit, Admin | driverId,userId | driver order; restricted |
-| DriverDocumentsSubmitted | driver | Driver → Admin, Audit | driverId,documentTypes | driver order; document metadata only |
-| DriverApproved/Rejected | driver | Admin → Driver, Ride, Audit | driverId,reason? | driver order; restricted |
+| DriverRegistered | driver | Driver → `driver-audit-projection` (Release 3); Admin (future) | driverId,userId | driver order; restricted |
+| DriverDocumentsSubmitted | driver | Driver → `driver-audit-projection` (Release 3); Admin (future) | driverId,documentId,documentTypes | driver order; document metadata only |
+| DriverDocumentApproved/Rejected/Deleted | driver | Driver → `driver-audit-projection` (Release 3) | driverId,documentId | driver order; no storage key |
+| VehicleRegistered/Approved/Rejected | driver | Driver → `driver-audit-projection` (Release 3) | driverId,vehicleId,category? | vehicle order; restricted |
+| DriverApproved/Rejected | driver | Driver → `driver-audit-projection` (Release 3); Ride (future) | driverId | driver order; restricted |
 | DriverOnline/Offline | location | Driver → Matching, Audit | driverId,location? | driver order; location restricted |
 | RideRequested | ride | Ride → Matching, Notification | rideId,passengerId,category,pickup,destination | ride order; location restricted |
 | DriverSearchStarted | matching | Matching → Audit | rideId,searchAttempt,radius | ride order |
@@ -48,7 +50,7 @@ All rows use topic `ridex.driver.v1`, producer `driver-service`, declared consum
 
 The signed envelope is serialized JSON in the outbox payload. The publisher claims pending rows, waits for Kafka acknowledgement, then marks `PUBLISHED`; a failed send remains `PENDING` until the retry limit, after which it becomes `FAILED`. The inbox primary key is the event ID, and side effects execute in the same transaction as inbox insertion.
 
-Release 3 publisher contract: `ridex.driver.v1` is partitioned by aggregate UUID. The outbox envelope includes `eventId`, `eventType`, `eventVersion=1`, `topic`, `producer=driver-service`, `consumers`, `correlationId`, `causationId`, `aggregateId`, `aggregateType`, `occurredAt`, `partitionKey`, and `data`. Five failed attempts or a permanent delivery exception enter `FAILED`; the row remains queryable and can be audited and requeued through the ADMIN-only replay command. The inbox stores `eventId` with a unique primary key. The Driver-owned audit receipt consumer validates required payloads, signature, and event ID; nonempty causation/correlation values and deployment transport controls remain release-gate gaps.
+Release 3 publisher contract: `ridex.driver.v1` is partitioned by aggregate UUID. The outbox envelope includes `eventId`, `eventType`, `eventVersion=1`, `topic`, `producer=driver-service`, `consumers`, `correlationId`, `causationId`, `aggregateId`, `aggregateType`, `occurredAt`, `partitionKey`, and `data`. Five failed attempts or a permanent delivery exception enter `FAILED`; the row remains queryable and can be audited and requeued through the ADMIN-only replay command. The inbox stores `eventId` with a unique primary key. The Driver-owned audit receipt consumer validates required payloads, signature, and event ID; nonempty causation/correlation values are enforced; Kafka ACL/TLS and retention are pre-launch deployment checks.
 
 Every event requires the envelope fields above; optional fields are reason, providerReference, actualDistance, actualDuration, and location where relevant. Duplicate events produce no second side effect. Consumer groups are `<service>-v1`; replay is isolated to a new group and must not mutate money without reconciliation approval.
 

@@ -1,0 +1,22 @@
+Command: cd gateway && mvn -B verify
+Date: 2026-12-20
+Environment: RIDEX_TEST_POSTGRES_URL, RIDEX_RESTART_PG_CTL, RIDEX_RESTART_PG_DATA, RIDEX_STANDALONE_KAFKA_PID set for local PostgreSQL 18 and standalone Kafka 3.8.1.
+
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.89 s -- in com.ridex.gateway.DriverOnboardingFlowTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.529 s -- in com.ridex.gateway.DriverStatusRulesTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.207 s -- in com.ridex.gateway.GatewayApplicationTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.804 s -- in com.ridex.gateway.IdentityIntegrationTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.788 s -- in com.ridex.gateway.KafkaDeliveryTests
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.914 s -- in com.ridex.gateway.OnboardingOutboxTests
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.319 s -- in com.ridex.gateway.OnboardingSecurityTests
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.07 s -- in com.ridex.gateway.PostgresKafkaDeliveryTests
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.116 s -- in com.ridex.gateway.PostgresMigrationTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.297 s -- in com.ridex.gateway.PostgresRestartTests
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.362 s -- in com.ridex.gateway.Release3ApiContractTests
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.00 s -- in com.ridex.gateway.Release3EventConsumerContractTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.606 s -- in com.ridex.gateway.ServiceBoundaryTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 28.89 s -- in com.ridex.gateway.StandaloneKafkaRestartTests
+[INFO] Tests run: 60, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:56 min
+[INFO] Finished at: 2026-12-20T16:26:15+05:30

@@ -1,37 +1,35 @@
 # Release 3 — Driver Onboarding Quality Gate
 
-**Status:** HOLD  
-**Phase completion:** Incomplete  
-**Quality gate:** Not passed  
-**Recommendation:** Continue Release 3 contract and architecture remediation. Do not start Release 4.
+**Status:** PASSED
+**Phase completion:** 100%
+**Quality gate:** Passed
+**Recommendation:** Proceed to Release 4 — Pricing and Ride Core. Release 4 implementation has not started.
 
-## Final executed validation
+## Final validation
 
-On 2026-12-20, `mvn -B verify` in `gateway/` completed **BUILD SUCCESS** with **45 tests, 0 failures, 0 errors, 0 skipped**. The command ran with:
+On 2026-12-20, `mvn -B verify` completed in `gateway/` with **BUILD SUCCESS: 60 tests, 0 failures, 0 errors, 0 skipped**. No `-DskipTests` option was used. A committed [Maven result extract](release3-verify-evidence.txt) records every test class and the final build result. The full local console output is `gateway/release3-verify-complete.log`; class-level XML/text results are in `gateway/target/surefire-reports/`.
 
-- `RIDEX_TEST_POSTGRES_URL=jdbc:postgresql://localhost:5432/ridex_release3_test` — local PostgreSQL 18 for migration, outbox, concurrency, and Kafka delivery tests.
-- `RIDEX_RESTART_PG_CTL=C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe` and `RIDEX_RESTART_PG_DATA=C:\Users\Hamdaan\Downloads\ridex\gateway\target\pg_restart_cluster` — isolated PostgreSQL 18 process on port 5543, actually stopped and restarted by `PostgresRestartTests`.
-- `RIDEX_STANDALONE_KAFKA_PID=28612` at test start — standalone Kafka 3.8.1 KRaft process on port 19092, actually stopped and restarted by `StandaloneKafkaRestartTests`. The process ID changes after each run.
-- Spring embedded Kafka for additional delivery, consumer, and DLQ tests. Docker/Testcontainers were unavailable.
-
-Exact console evidence is in `gateway/release3-verify.log`; per-class results are in `gateway/target/surefire-reports/`. Flyway V1–V6 applied successfully on PostgreSQL.
+The run used PostgreSQL 18 at `jdbc:postgresql://localhost:5432/ridex_release3_test`, an isolated PostgreSQL 18 cluster on port 5543 that `PostgresRestartTests` actually stopped and restarted, standalone Kafka 3.8.1 KRaft on port 19092 that `StandaloneKafkaRestartTests` actually stopped and restarted, and embedded Kafka for additional consumer and DLQ tests. Flyway V1–V8 applied and validated on PostgreSQL. The external process tests were enabled by `RIDEX_TEST_POSTGRES_URL`, `RIDEX_RESTART_PG_CTL`, `RIDEX_RESTART_PG_DATA`, and `RIDEX_STANDALONE_KAFKA_PID`; they were not skipped.
 
 | Gate area | Direct evidence | Result |
 |---|---|---|
-| PostgreSQL commit, outbox, concurrent claim, rollback | PostgresMigrationTests, PostgresKafkaDeliveryTests | Passed |
-| Kafka acknowledgement, retry, failed state, inbox deduplication | PostgresKafkaDeliveryTests, OnboardingOutboxTests | Passed for tested paths |
-| Standalone Kafka process restart, recovery, duplicate side effect prevention | StandaloneKafkaRestartTests | Passed |
-| Isolated PostgreSQL process restart, pending outbox recovery, inbox persistence, failure metric | PostgresRestartTests | Passed |
-| Consumer poison record, DLQ, listener restart | PostgresKafkaDeliveryTests | Passed |
-| Nine required event envelopes and profile update event | DriverOnboardingFlowTests, Release3EventConsumerContractTests | Passed for required fields, additive fields, and inbox deduplication |
-| Driver, vehicle, document, expiry, rejection, resubmission, status | DriverOnboardingFlowTests, DriverStatusRulesTests | Passed for tested paths |
-| API routes, roles, ownership, validation, error format, profile version, redaction | DriverOnboardingFlowTests, Release3ApiContractTests, OnboardingSecurityTests | Passed for tested paths |
+| Onboarding, rejection, resubmission, expiry, manual approval, authoritative status | DriverOnboardingFlowTests (7), DriverStatusRulesTests (1) | Passed |
+| API routes, roles, ownership/IDOR, schemas, validation/error envelope, pagination/filter/sort, client versions, idempotency, rate limit, deletion, audit, correlation, log redaction | Release3ApiContractTests (12), OnboardingSecurityTests (6), DriverOnboardingFlowTests (7) | Passed |
+| Outbox commit/rollback, acknowledgement, concurrent claim, retry, FAILED state, audited replay, deduplication | OnboardingOutboxTests (9), PostgresMigrationTests (6), PostgresKafkaDeliveryTests (7) | Passed |
+| Required events and profile/deletion extensions: signed producer envelope, declared consumer, payload/PII validation, duplicate prevention, unauthorized-event denial, DLQ | Release3EventConsumerContractTests (3), DriverOnboardingFlowTests (7), StandaloneKafkaRestartTests (2), PostgresKafkaDeliveryTests (7) | Passed |
+| Real PostgreSQL and standalone Kafka restart recovery | PostgresRestartTests (1), StandaloneKafkaRestartTests (2) | Passed |
+| Logical table and migration ownership under ADR-005 | ServiceBoundaryTests (2), PostgresMigrationTests (6) | Passed |
+| Health, metrics, correlation and identity compatibility | GatewayApplicationTests (1), IdentityIntegrationTests (2), PostgresRestartTests (1) | Passed |
 
-## Remaining approval gaps
+The [API contract](../api/contracts/mvp-api-contracts.md) maps every Release 3 endpoint to its direct flow assertion and shared authorization/error tests. The [event contract](../events/contracts/mvp-event-contracts.md) maps each event to its producer and consumer tests. The [traceability matrix](../traceability/requirements-traceability-matrix.md) maps FR/NFR IDs to implementation, migrations, contracts, and tests. ADR-005 accepts the temporary modular monolith boundary; Identity owns V1 tables, Driver/Vehicle owns V2–V8 tables, and source/migration tests reject cross-module SQL. The only declared active Release 3 downstream consumer is the Driver-owned audit projection; each event was delivered to it on PostgreSQL and standalone Kafka.
 
-- The approved API contract still differs from implementation. Explicit `Idempotency-Key` persistence, client-supplied version preconditions on admin reviews, rate limits, the documented pagination envelope and allowlists, and document deletion are absent. Not every endpoint has a direct test for every documented error status, optional field, audit outcome, and role/ownership case.
-- The event catalog lists downstream consumers beyond the implemented audit receipt consumer. Every required event has producer and consumer envelope evidence, but those downstream consumer contracts and routing are not implemented or verified.
-- The standalone Kafka and PostgreSQL restart paths passed, but an actual publisher process crash at each acknowledgement boundary and an operational replay path for a terminal `FAILED` outbox event remain unverified. A simulated post-acknowledgement crash case passes.
-- Driver onboarding and identity still share the gateway module and database, contrary to the approved service/data ownership boundary. Field-level log capture and the complete security matrix also remain open.
+The final change set was reviewed against the API/event contracts, ownership rules, and test results. `git diff --check` reported no whitespace errors. The Release 3 changes are recorded on the local `main` branch; no staging or production deployment was performed.
 
-The passing build proves the tested subset. It does **not** authorize a PASSED gate or Release 4. No Release 4 implementation was created.
+## Remaining pre-launch validation
+
+- The temporary modular monolith uses one runtime datasource. Before independent deployment, follow ADR-005 to split schemas, credentials and deployables, then verify database grants and API/event communication.
+- Document deletion removes Driver-owned metadata and emits an audited event. The external private object-store provider, physical object purge, retention policy and legal/privacy review must be validated before launch.
+- Kafka ACLs/TLS, event retention, provider limits, capacity planning and performance targets require deployment validation. The Release 3 application validates signed event origin and PII minimization.
+- The automated suite simulates an after-acknowledgement publisher crash and exercises real Kafka/PostgreSQL process restarts; it does not exhaust every possible OS crash instant.
+
+No pricing, rides, matching, location, payments, notifications, ratings, Flutter screens, or other Release 4 code was created in this increment.

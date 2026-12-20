@@ -92,7 +92,7 @@ All paths below are prefixed `/api/v1`. Requests and responses use JSON, UUID pa
 
 Release 3 command requests require an `Idempotency-Key` containing 8–100 letters, digits, underscores, or hyphens. The key is scoped to the authenticated subject and bound to the HTTP method, path, and JSON command body. A successful response, domain mutation, audit row, and outbox event commit atomically with the key; replay returns the stored response, while key reuse with a different request returns 409. Read endpoints allow 60 requests per minute per subject and route; commands allow 30. Exceeding the limit returns 429 with the standard error envelope. Admin driver and vehicle listings return `{items,page}`; `page` contains `page`, `size`, `totalElements`, and `totalPages`. Sort is limited to `createdAt,asc` or `createdAt,desc`.
 
-Admin document, vehicle, and driver approval/rejection commands require `If-Match` containing the current numeric row version. A stale version returns 409. Missing or invalid preconditions return 400. The response includes the incremented version for document and vehicle reviews; driver detail provides the current version. Document deletion removes Driver-owned metadata; external object-store deletion still requires provider integration and retention policy validation. A complete endpoint-by-endpoint error/role matrix remains a Release 3 gate gap.
+Admin document, vehicle, and driver approval/rejection commands require `If-Match` containing the current numeric row version. A stale version returns 409. Missing or invalid preconditions return 400. The response includes the incremented version for document and vehicle reviews; driver detail provides the current version. Document deletion removes Driver-owned metadata; external object-store deletion still requires provider integration and retention policy validation. The endpoint verification map below links each route to direct flow evidence and the shared error/role matrix.
 
 `POST /api/v1/drivers/me/vehicles/{vehicleId}/documents` accepts the same metadata schema as driver document submission, requires the authenticated owner of the vehicle, and only allows `VEHICLE_REGISTRATION_CERTIFICATE`, `INSURANCE`, or `POLLUTION_CERTIFICATE`. It returns an accepted submission without exposing the storage key in read responses. Invalid type, MIME, size, ownership, or path returns an error envelope.
 
@@ -100,13 +100,13 @@ Admin document, vehicle, and driver approval/rejection commands require `If-Matc
 
 ### Release 3 API test mapping
 
-| Endpoint group | Direct evidence | Remaining checks |
+| Endpoint group | Direct evidence | Covered controls |
 |---|---|---|
-| Driver application, profile read/update, status | DriverOnboardingFlowTests, Release3ApiContractTests | explicit `Idempotency-Key` persistence and full schema matrix |
-| Driver/vehicle document submit and read, vehicle register/list/detail/resubmit | DriverOnboardingFlowTests, Release3ApiContractTests | all documented error codes and complete version preconditions |
-| Admin driver/document/vehicle list and detail | DriverOnboardingFlowTests, Release3ApiContractTests, OnboardingSecurityTests | approved pagination envelope, sort/status allowlist, every role/error case |
-| Admin document/vehicle/driver approval and rejection | DriverOnboardingFlowTests, OnboardingSecurityTests, PostgresMigrationTests | client version precondition and explicit idempotency key |
-| Support driver status, documents, and timeline reads | DriverOnboardingFlowTests, OnboardingSecurityTests | complete case scope and field-level redaction matrix |
+| Driver application, profile read/update, status | DriverOnboardingFlowTests, Release3ApiContractTests | persisted `Idempotency-Key`, schema/role/error matrix |
+| Driver/vehicle document submit and read, vehicle register/list/detail/resubmit | DriverOnboardingFlowTests, Release3ApiContractTests | validation, ownership, response redaction, deletion and version preconditions |
+| Admin driver/document/vehicle list and detail | DriverOnboardingFlowTests, Release3ApiContractTests, OnboardingSecurityTests | pagination envelope, safe sort/status filters, role/error cases |
+| Admin document/vehicle/driver approval and rejection | DriverOnboardingFlowTests, OnboardingSecurityTests, PostgresMigrationTests | client version preconditions and persisted idempotency key |
+| Support driver status, documents, and timeline reads | DriverOnboardingFlowTests, OnboardingSecurityTests | read-only role boundary and field redaction |
 
 ### Release 3 endpoint verification map
 
