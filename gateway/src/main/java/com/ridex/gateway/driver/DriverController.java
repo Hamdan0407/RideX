@@ -1,0 +1,18 @@
+package com.ridex.gateway.driver;
+import com.ridex.gateway.driver.DriverModels.*; import jakarta.validation.Valid; import org.springframework.security.core.annotation.AuthenticationPrincipal; import org.springframework.security.core.userdetails.User; import org.springframework.web.bind.annotation.*; import java.util.UUID;
+@RestController @RequestMapping("/api/v1") public class DriverController {private final DriverService s; public DriverController(DriverService s){this.s=s;} private UUID id(User u){return UUID.fromString(u.getUsername());}
+ @PostMapping("/drivers/applications") public DriverView apply(@AuthenticationPrincipal User u,@Valid @RequestBody ApplicationRequest r,@RequestHeader(value="X-Correlation-Id",required=false) String c){return s.apply(id(u),r,c);}
+ @GetMapping("/drivers/me") public DriverView me(@AuthenticationPrincipal User u){return s.me(id(u));}
+ @PutMapping("/drivers/me") public DriverView updateProfile(@AuthenticationPrincipal User u,@Valid @RequestBody ProfileRequest r,@RequestHeader(value="X-Correlation-Id",required=false) String c){return s.updateProfile(id(u),r,c);}
+ @GetMapping("/drivers/me/status") public java.util.Map<String,String> status(@AuthenticationPrincipal User u){return java.util.Map.of("status",s.me(id(u)).status());}
+ @GetMapping("/drivers/me/documents") public java.util.List<java.util.Map<String,Object>> documents(@AuthenticationPrincipal User u){return s.documents(id(u));}
+ @GetMapping("/drivers/me/vehicles") public java.util.List<java.util.Map<String,Object>> vehicles(@AuthenticationPrincipal User u){return s.vehicles(id(u));}
+ @GetMapping("/drivers/me/vehicles/{vehicleId}") public java.util.Map<String,Object> vehicle(@AuthenticationPrincipal User u,@PathVariable UUID vehicleId){return s.vehicle(id(u),vehicleId);}
+ @PostMapping("/drivers/me/documents") public void document(@AuthenticationPrincipal User u,@Valid @RequestBody DocumentRequest r,@RequestHeader(value="X-Correlation-Id",required=false) String c){s.document(id(u),r,c);}
+ @DeleteMapping("/drivers/me/documents/{documentId}") public void deleteDocument(@AuthenticationPrincipal User u,@PathVariable UUID documentId,@RequestHeader(value="X-Correlation-Id",required=false) String c){s.deleteDocument(id(u),documentId,c);}
+ @PostMapping("/drivers/me/vehicles/{vehicleId}/documents") public void vehicleDocument(@AuthenticationPrincipal User u,@PathVariable UUID vehicleId,@Valid @RequestBody DocumentRequest r,@RequestHeader(value="X-Correlation-Id",required=false) String c){s.vehicleDocument(id(u),vehicleId,r,c);}
+ @PostMapping("/drivers/me/vehicles") public VehicleView vehicle(@AuthenticationPrincipal User u,@Valid @RequestBody VehicleRequest r,@RequestHeader(value="X-Correlation-Id",required=false) String c){return s.vehicle(id(u),r,c);}
+ @PutMapping("/drivers/me/vehicles/{vehicleId}") public VehicleView resubmitVehicle(@AuthenticationPrincipal User u,@PathVariable UUID vehicleId,@Valid @RequestBody VehicleRequest r,@RequestHeader(value="X-Correlation-Id",required=false) String c){return s.resubmitVehicle(id(u),vehicleId,r,c);}
+ @PostMapping("/admin/drivers/{driverId}/approve") public void approve(@PathVariable UUID driverId,@AuthenticationPrincipal User u,@RequestHeader("If-Match") long expectedVersion,@RequestHeader(value="X-Correlation-Id",required=false) String c){s.reviewDriver(driverId,true,id(u),c,null,expectedVersion);}
+ @PostMapping("/admin/drivers/{driverId}/reject") public void reject(@PathVariable UUID driverId,@AuthenticationPrincipal User u,@Valid @RequestBody ReviewRequest r,@RequestHeader("If-Match") long expectedVersion,@RequestHeader(value="X-Correlation-Id",required=false) String c){s.reviewDriver(driverId,false,id(u),c,r.reason(),expectedVersion);}
+}

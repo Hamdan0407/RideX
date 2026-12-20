@@ -1,0 +1,10 @@
+alter table driver_documents add column if not exists reviewed_at timestamp with time zone;
+alter table driver_documents add column if not exists reviewer_id uuid;
+alter table driver_documents add column if not exists rejection_reason varchar(500);
+alter table vehicles add column if not exists reviewed_at timestamp with time zone;
+alter table vehicles add column if not exists reviewer_id uuid;
+alter table vehicles add column if not exists rejection_reason varchar(500);
+create index if not exists drivers_status_idx on drivers(status,created_at);
+create index if not exists vehicles_driver_status_idx on vehicles(driver_id,status);
+create table if not exists onboarding_outbox (id uuid primary key,event_id uuid not null unique,event_type varchar(120) not null,event_version varchar(10) not null,topic varchar(200) not null,aggregate_id uuid not null,aggregate_type varchar(80) not null,partition_key varchar(120) not null,correlation_id varchar(100),causation_id varchar(100),payload varchar(8000) not null,created_at timestamp with time zone not null,published_at timestamp with time zone,retry_count int not null default 0,last_error varchar(1000));
+create index if not exists onboarding_outbox_pending_idx on onboarding_outbox(published_at,created_at);

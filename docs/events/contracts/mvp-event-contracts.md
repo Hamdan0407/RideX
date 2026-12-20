@@ -1,0 +1,55 @@
+# RideX MVP Kafka Event Contracts — v1
+
+Envelope: `{eventId, eventType, eventVersion:"1", topic, producer, consumers[], correlationId, causationId, aggregateId, aggregateType, occurredAt, partitionKey, data, signature}`. Topics are `ridex.<domain>.v1`; partition key is aggregate ID; consumers use explicit groups and an event-ID inbox. Events are immutable and PII-minimized. Additive fields are backward compatible; breaking changes require a new version/topic. The Release 3 implementation currently uses five publisher attempts and a durable `FAILED` outbox state. The consumer DLQ topic is implemented; retention policy, Kafka access controls, and transport encryption require deployment validation.
+
+| Event | Topic | Producer → consumers | Aggregate/data required | Ordering/PII |
+|---|---|---|---|---|
+| UserRegistered | identity | Identity → Passenger, Audit | userId, role | user order; restricted contact |
+| DriverRegistered | driver | Driver → Audit, Admin | driverId,userId | driver order; restricted |
+| DriverDocumentsSubmitted | driver | Driver → Admin, Audit | driverId,documentTypes | driver order; document metadata only |
+| DriverApproved/Rejected | driver | Admin → Driver, Ride, Audit | driverId,reason? | driver order; restricted |
+| DriverOnline/Offline | location | Driver → Matching, Audit | driverId,location? | driver order; location restricted |
+| RideRequested | ride | Ride → Matching, Notification | rideId,passengerId,category,pickup,destination | ride order; location restricted |
+| DriverSearchStarted | matching | Matching → Audit | rideId,searchAttempt,radius | ride order |
+| DriverOfferCreated/Expired | matching | Matching → Driver,Ride | rideId,driverId,offerId,expiresAt | offer order |
+| DriverRejectedRide | matching | Driver → Matching,Ride | rideId,driverId,reason | ride order |
+| DriverAssigned | ride | Ride → Driver,Passenger,Notification | rideId,driverId | ride order |
+| DriverArrived | ride | Ride → Passenger,Notification | rideId,location | ride order; location restricted |
+| RideStarted/Completed/Cancelled | ride | Ride → Payment,Notification,Audit | rideId,actor,reason?,actuals? | ride order |
+| PaymentInitiated/Succeeded/Failed | finance | Payment → Ride,Ledger,Notification | paymentId,rideId,amount,status,providerRef? | payment order; financial restricted |
+| RefundRequested/Completed | finance | Payment/Ledger → Audit,Notification | refundId,paymentId,amount,reason,status | finance order; financial restricted |
+| RatingSubmitted | rating | Rating → Passenger,Driver,Audit | ratingId,rideId,score | ride order |
+| NotificationRequested | notification | Ride/Payment/Ops → Notification | notificationId,recipientId,type,template,data | notification order; minimize PII |
+| SupportCaseCreated | support | Support → Audit,Notification | caseId,rideId?,priority | case order; restricted |
+
+Release 3 onboarding events are persisted transactionally in `onboarding_outbox` with the domain mutation. Event types are `DriverRegistered`, `DriverDocumentsSubmitted`, `DriverDocumentApproved`, `DriverDocumentRejected`, `DriverDocumentDeleted`, `VehicleRegistered`, `VehicleApproved`, `VehicleRejected`, `DriverApproved`, and `DriverRejected`, all `eventVersion: 1`, producer `driver-service`, and topic `ridex.driver.v1`. The publisher retries with bounded backoff, marks `publishedAt` only after broker acknowledgement, and records terminal failures in the outbox. The onboarding audit receipt consumer group `ridex-onboarding-audit-v1` uses the persistent event-ID inbox and writes a receipt in the same transaction. Malformed records are retried twice, then sent to `ridex.driver.v1.dlq.v1`.
+
+The Release 3 outbox envelope declares only `driver-audit-projection`, which is the Driver-owned consumer in group `ridex-onboarding-audit-v1`. The Phase 2 catalog names future Admin and Ride consumers; these are design targets, not active Release 3 subscriptions. Adding them requires a separate deployment, contract, inbox, and integration gate under ADR-005. Document review events carry `driverId` and `documentId`; vehicle review events carry `vehicleId` and `driverId`; driver status events carry `driverId`.
+
+`DriverProfileUpdated` is emitted when a driver changes the legal name through `PUT /api/v1/drivers/me`. Its v1 data carries `driverId` and `userId`, without the name or document content. It uses the same driver topic and inbox semantics. The profile update clears manual approval and may emit a driver status change event.
+
+### Release 3 payload matrix
+
+All rows use topic `ridex.driver.v1`, producer `driver-service`, declared consumer `driver-audit-projection`, event version `1`, and an aggregate UUID partition key. The production consumer validates these fields, required payload IDs, and the aggregate relationship. It accepts additive fields and persists `eventId`, correlation ID, and causation ID in the inbox/receipt transaction.
+
+| Event | Aggregate | Required `data` | Producer evidence | Consumer evidence |
+|---|---|---|---|---|
+| DriverRegistered | Driver | driverId, userId | DriverOnboardingFlowTests | Release3EventConsumerContractTests |
+| DriverProfileUpdated | Driver | driverId, userId | DriverOnboardingFlowTests | Release3EventConsumerContractTests |
+| DriverDocumentsSubmitted | Driver | driverId, documentId, documentTypes | DriverOnboardingFlowTests | Release3EventConsumerContractTests |
+| DriverDocumentApproved | Driver | driverId, documentId | DriverOnboardingFlowTests | Release3EventConsumerContractTests |
+| DriverDocumentRejected | Driver | driverId, documentId | DriverOnboardingFlowTests | Release3EventConsumerContractTests |
+| DriverDocumentDeleted | Driver | driverId, documentId | Release3ApiContractTests | Release3EventConsumerContractTests, StandaloneKafkaRestartTests |
+| VehicleRegistered | Vehicle | driverId, vehicleId, category | DriverOnboardingFlowTests | Release3EventConsumerContractTests |
+| VehicleApproved | Vehicle | driverId, vehicleId | DriverOnboardingFlowTests | Release3EventConsumerContractTests |
+| VehicleRejected | Vehicle | driverId, vehicleId | DriverOnboardingFlowTests | Release3EventConsumerContractTests |
+| DriverApproved | Driver | driverId | DriverOnboardingFlowTests | Release3EventConsumerContractTests |
+| DriverRejected | Driver | driverId | DriverOnboardingFlowTests | Release3EventConsumerContractTests |
+
+The signed envelope is serialized JSON in the outbox payload. The publisher claims pending rows, waits for Kafka acknowledgement, then marks `PUBLISHED`; a failed send remains `PENDING` until the retry limit, after which it becomes `FAILED`. The inbox primary key is the event ID, and side effects execute in the same transaction as inbox insertion.
+
+Release 3 publisher contract: `ridex.driver.v1` is partitioned by aggregate UUID. The outbox envelope includes `eventId`, `eventType`, `eventVersion=1`, `topic`, `producer=driver-service`, `consumers`, `correlationId`, `causationId`, `aggregateId`, `aggregateType`, `occurredAt`, `partitionKey`, and `data`. Five failed attempts or a permanent delivery exception enter `FAILED`; the row remains queryable and can be audited and requeued through the ADMIN-only replay command. The inbox stores `eventId` with a unique primary key. The Driver-owned audit receipt consumer validates required payloads, signature, and event ID; nonempty causation/correlation values and deployment transport controls remain release-gate gaps.
+
+Every event requires the envelope fields above; optional fields are reason, providerReference, actualDistance, actualDuration, and location where relevant. Duplicate events produce no second side effect. Consumer groups are `<service>-v1`; replay is isolated to a new group and must not mutate money without reconciliation approval.
+
+Release 3 event envelopes carry an HMAC-SHA256 signature over the JSON object with that field omitted. The producer and its Driver-owned consumer use a separately configured runtime secret (RIDEX_ONBOARDING_EVENT_SECRET); a missing or invalid signature produces no inbox or audit receipt and is retried and dead-lettered. The secret is never included in an event or log. This validates origin at the application layer; Kafka transport ACLs and encryption remain deployment controls to validate before launch.

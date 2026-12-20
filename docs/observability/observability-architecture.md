@@ -1,0 +1,3 @@
+# Observability Architecture
+
+JSON logs include timestamp, service, environment, level, correlation ID, trace ID, actor/role (non-PII), aggregate ID, outcome, latency, and error code. Metrics cover API latency/errors, ride funnel, matching time/success, payment failures, Kafka lag, Redis health, DB saturation, WebSocket count, security events, and active rides. Tracing spans gateway-to-service/provider. Dashboards cover ride lifecycle, matching, payments, API, Kafka, Redis, database, WebSockets, and security. Alerts map to SLOs and error budgets; severity Sev1 outage/data loss, Sev2 major degradation, Sev3 limited impact.

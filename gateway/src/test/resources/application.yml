@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:ridex_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  flyway:
+    enabled: true
+ridex:
+  onboarding:
+    event-signing-secret: test-only-onboarding-event-signature-key-0123456789
+    publisher-enabled: false
+    expiry-job-enabled: false
+    consumer-enabled: false
+  security:
+    jwt-secret: test-only-key-0123456789-0123456789-0123456789

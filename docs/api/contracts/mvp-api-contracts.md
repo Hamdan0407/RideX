@@ -1,0 +1,144 @@
+# RideX MVP API Contracts — `/api/v1`
+
+All operations use JSON, UTC RFC3339 timestamps, UUIDs, `Authorization: Bearer`, `X-Correlation-Id`, and `Idempotency-Key` for commands. Standard error: `{code,message,details,correlationId}`. Validation failures are 400, unauthenticated 401, forbidden/ownership 403, missing 404, conflict/state mismatch 409, rate limit 429, provider/dependency failure 503. Commands are retried only with the same idempotency key; safe reads use a 2s service timeout and bounded jittered retry. Every mutation emits an audit record when it affects identity, verification, rides, money, or operations.
+
+## Reusable schemas
+
+```yaml
+User: {id: uuid, role: [PASSENGER,DRIVER,ADMIN,SUPPORT], email: string, phone: string, status: string, createdAt: datetime}
+Passenger: {userId: uuid, displayName: string, preferredLanguage: EN, rating: number}
+Driver: {id: uuid, userId: uuid, status: [PENDING,APPROVED,SUSPENDED], rating: number, documentsStatus: string}
+Vehicle: {id: uuid, driverId: uuid, category: [BIKE,MINI,SEDAN], registrationNumber: string, status: string}
+Location: {latitude: number, longitude: number, accuracyMeters: number, recordedAt: datetime}
+FareBreakdown: {baseFare: money, distanceFare: money, timeFare: money, bookingFee: money, tax: money, surge: money, waitingFee: money, discount: money, total: money, currency: INR, pricingVersion: string}
+FareEstimate: {estimateId: uuid, pickup: Location, destination: Location, category: string, breakdown: FareBreakdown, expiresAt: datetime}
+Ride: {id: uuid, passengerId: uuid, driverId: uuid|null, category: string, pickup: Location, destination: Location, status: string, fare: FareBreakdown|null, version: integer, createdAt: datetime}
+Payment: {id: uuid, rideId: uuid, method: [CASH,RAZORPAY], status: string, amount: money, currency: INR, providerReference: string|null}
+Refund: {id: uuid, paymentId: uuid, amount: money, reason: string, status: string}
+Rating: {id: uuid, rideId: uuid, score: integer, comment: string|null}
+Notification: {id: uuid, type: string, channel: [FCM], status: string, createdAt: datetime}
+SupportCase: {id: uuid, rideId: uuid|null, subject: string, status: string, priority: string}
+Pagination: {page: integer, size: integer, totalElements: integer, totalPages: integer}
+```
+
+## Contract catalog
+
+| ID | Method/path | Auth/role | Request → response | Validation, ownership, limits |
+|---|---|---|---|---|
+| API-AUTH-001 | POST `/auth/register` | public | email/phone/password/role → User | allowed roles only; 5/min/IP; audit |
+| API-AUTH-002 | POST `/auth/login` | public | credentials → access/refresh tokens | 10/min/account; Argon2; audit |
+| API-AUTH-003 | POST `/auth/refresh` | refresh token | refreshToken → rotated tokens | replay invalidates family; idempotent |
+| API-PASS-001 | GET/PATCH `/passengers/me` | passenger | profile → Passenger | own resource; 30/min; audit PATCH |
+| API-DRIVER-001 | POST `/drivers/applications` | passenger/driver | legalName → DriverView | one application per subject; repeat returns existing; audit |
+| API-DRIVER-002 | POST `/drivers/me/documents` | passenger/driver | documentType/storageKey/mimeType/fileSize/expiryDate → empty 200 | driver document types; expiry required for licence; private storage; audit |
+| API-VEHICLE-001 | POST `/drivers/me/vehicles` | passenger/driver | VehicleRequest → VehicleView | unique registration; own driver; audit |
+| API-DRIVER-003 | PUT `/drivers/me/availability` | driver | online:boolean/location → status | approved driver; 10/sec; audit |
+| API-FARE-001 | POST `/fares/estimates` | passenger | pickup/destination/category → FareEstimate | Chennai/service area; 30/min; no mutation |
+| API-RIDE-001 | POST `/rides` | passenger | pickup/destination/category/paymentMethod → Ride | valid estimate; 10/min; idempotent; own passenger |
+| API-RIDE-002 | GET `/rides/{rideId}` | passenger/driver/support/admin | — → Ride | role + ownership/case scope; 60/min |
+| API-RIDE-003 | POST `/rides/{rideId}/cancel` | passenger/driver/admin | reason → Ride | state/actor rule; idempotent; audit |
+| API-RIDE-004 | POST `/rides/{rideId}/accept` or `/reject` | assigned driver | — → Ride | offer ownership/expiry; idempotent; audit |
+| API-RIDE-005 | POST `/rides/{rideId}/arrive` | assigned driver | location → Ride | DRIVER_ARRIVING only; audit |
+| API-RIDE-006 | POST `/rides/{rideId}/start` | assigned driver | location → Ride | passenger presence/valid state; audit |
+| API-RIDE-007 | POST `/rides/{rideId}/complete` | assigned driver | actualDistance/actualDuration → Ride | final fare recalculation; audit |
+| API-LOC-001 | POST `/rides/{rideId}/locations` | assigned driver | Location → 202 | ride membership; 10/sec; no retry except same key |
+| API-PAY-001 | POST `/payments` | passenger | rideId/method → Payment | ride owner; idempotency required; audit |
+| API-PAY-002 | POST `/payments/callbacks/razorpay` | provider signature | provider payload → Payment | signature/replay validation; 5s timeout; audit |
+| API-PAY-003 | POST `/payments/{paymentId}/refunds` | support/admin | amount/reason → Refund | authorized role; ledger transaction; audit |
+| API-RATE-001 | POST `/rides/{rideId}/ratings` | passenger/driver | score/comment → Rating | completed ride, one per party; audit |
+| API-NOTIF-001 | GET `/notifications` | authenticated | page params → Notification[]/Pagination | own records; 60/min |
+| API-SUPPORT-001 | POST `/support/cases` | authenticated | subject/rideId/details → SupportCase | ride ownership or support role; audit |
+| API-ADMIN-001 | POST `/admin/drivers/{driverId}/approve` or `/reject` | admin | reason for rejection → empty 200 | explicit approval/rejection; immutable audit |
+| API-ADMIN-002 | GET `/admin/rides` | admin/support | filters/page → Ride[]/Pagination | restricted fields; 30/min; audit access |
+
+All path identifiers are UUIDs; money is non-negative integer minor INR units; coordinates are range-validated; pagination is bounded to 100. Provider callbacks return 200 only after durable idempotent acceptance.
+
+## Release 3 onboarding administration
+
+### Implemented Release 3 endpoint details
+
+All paths below are prefixed `/api/v1`. Requests and responses use JSON, UUID path IDs, `Authorization: Bearer`, and `X-Correlation-Id`; mutations produce an immutable onboarding audit record and transactional outbox event. The standard error envelope is `{code,message,details,correlationId}`. Invalid input returns 400, missing row 404, invalid state/expired prerequisite 409, missing token 401, and insufficient role 403.
+
+| Method/path | Role | Request | Response | Ownership / validation |
+|---|---|---|---|---|
+| POST `/drivers/applications` | passenger/driver | `legalName` (1–160 chars) | DriverView | one profile per subject; repeat returns existing |
+| GET `/drivers/me` | passenger/driver | none | DriverView | subject only |
+| PUT `/drivers/me` | passenger/driver | `legalName`, `expectedVersion` | DriverView with incremented version | subject only; stale version 409; repeat same value idempotent; audit and outbox |
+| GET `/drivers/me/status` | passenger/driver | none | `{status}` | subject only |
+| GET `/drivers/me/documents` | passenger/driver | none | document metadata list | subject only; storage keys excluded |
+| GET `/drivers/me/vehicles` | passenger/driver | none | VehicleView list | subject only; registration number excluded |
+| GET `/drivers/me/vehicles/{vehicleId}` | passenger/driver | none | VehicleView | subject owns vehicle |
+| POST `/drivers/me/documents` | passenger/driver | DocumentRequest | empty 200 | owner; driver types only; MIME and size allowlist; safe storage key; licence expiry required |
+| DELETE `/drivers/me/documents/{documentId}` | passenger/driver | `Idempotency-Key` | empty 200 | own document only; removes Driver-owned metadata, audits and emits `DriverDocumentDeleted` |
+| POST `/drivers/me/vehicles` | passenger/driver | VehicleRequest | VehicleView | owner; BIKE/MINI/SEDAN; unique registration |
+| PUT `/drivers/me/vehicles/{vehicleId}` | passenger/driver | VehicleRequest | VehicleView | owner; only rejected vehicle; registration number immutable |
+| POST `/drivers/me/vehicles/{vehicleId}/documents` | passenger/driver | DocumentRequest | empty 200 | vehicle owner; vehicle types only; insurance and pollution expiry required |
+| GET `/admin/drivers` | admin | `status,page,size,sort` | `{items,page}` | page ≥0, size 1–100, status allowlist, `createdAt,asc` or `createdAt,desc` |
+| GET `/admin/drivers/{driverId}` | admin | none | DriverView | restricted metadata |
+| GET `/admin/drivers/{driverId}/documents` | admin | none | document metadata list | no storage key or file content |
+| GET `/admin/documents/{documentId}` | admin | none | document metadata | no storage key or file content |
+| GET `/admin/vehicles` | admin | optional `status,page,size,sort` | `{items,page}` | status allowlist; size 1–100; safe created-at sort; restricted metadata |
+| GET `/admin/vehicles/{vehicleId}` | admin | none | VehicleView | restricted metadata |
+| POST `/admin/documents/{documentId}/approve` | admin | `If-Match`, `Idempotency-Key` | document metadata | only SUBMITTED/UNDER_REVIEW, not expired; repeated approve idempotent |
+| POST `/admin/documents/{documentId}/reject` | admin | `If-Match`, `Idempotency-Key`, `reason` | document metadata | nonblank reason; repeated reject idempotent |
+| POST `/admin/vehicles/{vehicleId}/approve` | admin | `If-Match`, `Idempotency-Key` | VehicleView | required approved unexpired vehicle documents |
+| POST `/admin/vehicles/{vehicleId}/reject` | admin | `If-Match`, `Idempotency-Key`, `reason` | VehicleView | nonblank reason; repeated reject idempotent |
+| POST `/admin/drivers/{driverId}/approve` | admin | `If-Match`, `Idempotency-Key` | empty 200 | all required driver and vehicle documents approved and current; manual approval flag |
+| POST `/admin/drivers/{driverId}/reject` | admin | `If-Match`, `Idempotency-Key`, `reason` | empty 200 | nonblank reason; repeated reject idempotent |
+| POST `/admin/onboarding/outbox/{eventId}/replay` | admin | `Idempotency-Key` | `{status:"PENDING"}` | only terminal `FAILED` event; audited; same event ID is retried |
+| GET `/support/drivers/{driverId}` | support/admin | none | restricted DriverView | read only |
+| GET `/support/drivers/{driverId}/documents` | support/admin | none | document metadata list | read only, no storage key |
+| GET `/support/drivers/{driverId}/timeline` | support/admin | none | audit timeline | read only |
+
+Release 3 command requests require an `Idempotency-Key` containing 8–100 letters, digits, underscores, or hyphens. The key is scoped to the authenticated subject and bound to the HTTP method, path, and JSON command body. A successful response, domain mutation, audit row, and outbox event commit atomically with the key; replay returns the stored response, while key reuse with a different request returns 409. Read endpoints allow 60 requests per minute per subject and route; commands allow 30. Exceeding the limit returns 429 with the standard error envelope. Admin driver and vehicle listings return `{items,page}`; `page` contains `page`, `size`, `totalElements`, and `totalPages`. Sort is limited to `createdAt,asc` or `createdAt,desc`.
+
+Admin document, vehicle, and driver approval/rejection commands require `If-Match` containing the current numeric row version. A stale version returns 409. Missing or invalid preconditions return 400. The response includes the incremented version for document and vehicle reviews; driver detail provides the current version. Document deletion removes Driver-owned metadata; external object-store deletion still requires provider integration and retention policy validation. A complete endpoint-by-endpoint error/role matrix remains a Release 3 gate gap.
+
+`POST /api/v1/drivers/me/vehicles/{vehicleId}/documents` accepts the same metadata schema as driver document submission, requires the authenticated owner of the vehicle, and only allows `VEHICLE_REGISTRATION_CERTIFICATE`, `INSURANCE`, or `POLLUTION_CERTIFICATE`. It returns an accepted submission without exposing the storage key in read responses. Invalid type, MIME, size, ownership, or path returns an error envelope.
+
+`/admin/**` is restricted to ADMIN; SUPPORT_AGENT reads through `/support/**`. The client version, idempotency key, sort allowlist, pagination envelope, and rate limits above are enforced by the Release 3 implementation. SUPPORT_AGENT cannot mutate verification.
+
+### Release 3 API test mapping
+
+| Endpoint group | Direct evidence | Remaining checks |
+|---|---|---|
+| Driver application, profile read/update, status | DriverOnboardingFlowTests, Release3ApiContractTests | explicit `Idempotency-Key` persistence and full schema matrix |
+| Driver/vehicle document submit and read, vehicle register/list/detail/resubmit | DriverOnboardingFlowTests, Release3ApiContractTests | all documented error codes and complete version preconditions |
+| Admin driver/document/vehicle list and detail | DriverOnboardingFlowTests, Release3ApiContractTests, OnboardingSecurityTests | approved pagination envelope, sort/status allowlist, every role/error case |
+| Admin document/vehicle/driver approval and rejection | DriverOnboardingFlowTests, OnboardingSecurityTests, PostgresMigrationTests | client version precondition and explicit idempotency key |
+| Support driver status, documents, and timeline reads | DriverOnboardingFlowTests, OnboardingSecurityTests | complete case scope and field-level redaction matrix |
+
+### Release 3 endpoint verification map
+
+`DriverOnboardingFlowTests` exercises the successful owned flow and response shape. `Release3ApiContractTests` checks route authentication and role boundaries for all commands and reads, the standard error envelope, input validation, pagination, idempotency, rate limiting, client versions, document deletion, and ownership. `OnboardingSecurityTests` adds JWT and support denial checks. The following rows identify each route's direct flow assertion; the cross-cutting test classes apply to every route in their method/role matrices.
+
+| Endpoint | Direct success or transition evidence |
+|---|---|
+| POST `/drivers/applications` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments; Release3ApiContractTests.idempotencyKeyIsRequiredPersistedAndBoundToRequest |
+| GET `/drivers/me` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
+| PUT `/drivers/me` | DriverOnboardingFlowTests.driverProfileUpdateIsOwnedVersionedAuditedAndIdempotent |
+| GET `/drivers/me/status` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
+| POST `/drivers/me/documents` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
+| GET `/drivers/me/documents` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
+| DELETE `/drivers/me/documents/{documentId}` | Release3ApiContractTests.documentDeletionIsOwnedAuditedIdempotentAndRecalculates |
+| POST `/drivers/me/vehicles` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
+| GET `/drivers/me/vehicles` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
+| GET `/drivers/me/vehicles/{vehicleId}` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
+| PUT `/drivers/me/vehicles/{vehicleId}` | DriverOnboardingFlowTests.rejectedVehicleCanBeResubmittedButExpiredVehicleDocumentBlocksApproval |
+| POST `/drivers/me/vehicles/{vehicleId}/documents` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
+| GET `/admin/drivers` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments; Release3ApiContractTests.routeAuthenticationRoleAndPaginationMatrix |
+| GET `/admin/drivers/{driverId}` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
+| GET `/admin/drivers/{driverId}/documents` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
+| GET `/admin/documents/{documentId}` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
+| POST `/admin/documents/{documentId}/approve` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments; Release3ApiContractTests.adminReviewRequiresClientVersionAndRejectsStaleVersion |
+| POST `/admin/documents/{documentId}/reject` | DriverOnboardingFlowTests.rejectionRequiresReasonAndResubmissionCanBeApproved |
+| GET `/admin/vehicles` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments; Release3ApiContractTests.routeAuthenticationRoleAndPaginationMatrix |
+| GET `/admin/vehicles/{vehicleId}` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
+| POST `/admin/vehicles/{vehicleId}/approve` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
+| POST `/admin/vehicles/{vehicleId}/reject` | DriverOnboardingFlowTests.rejectedVehicleCanBeResubmittedButExpiredVehicleDocumentBlocksApproval |
+| POST `/admin/drivers/{driverId}/approve` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
+| POST `/admin/drivers/{driverId}/reject` | DriverOnboardingFlowTests.rejectedDriverRemainsRejectedUntilNewSubmission |
+| GET `/support/drivers/{driverId}` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
+| GET `/support/drivers/{driverId}/documents` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
+| GET `/support/drivers/{driverId}/timeline` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
+| POST `/admin/onboarding/outbox/{eventId}/replay` | OnboardingOutboxTests.failedEventCanBeAuditedAndReplayedWithoutChangingItsEventId; Release3ApiContractTests.everyRelease3MutationRouteEnforcesAuthenticationAndRole |

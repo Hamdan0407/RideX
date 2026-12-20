@@ -1,0 +1,3 @@
+# Capacity and Load Model
+
+Initial baseline: 100 concurrent active rides, 500 ride requests/minute, ride-request p95 <1,000ms excluding providers, reads <500ms, location delivery <2s, 99.9% monthly availability. Model 2 location updates/second per active ride, 200 WebSocket sessions minimum, burst 2x request rate, and provider latency separately. Measure API, Kafka, Redis GEO, DB CPU/connections/locks, WebSocket fanout, storage growth, and matching latency. Test entry requires stable contracts and representative data; exit requires targets met under load, plus spike, soak, failure, and recovery evidence. Scale on p95, queue lag, CPU, connections, and active rides.

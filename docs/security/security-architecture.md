@@ -1,0 +1,3 @@
+# Security Architecture
+
+Identity issues short-lived JWT access tokens and rotated refresh tokens; passwords use Argon2id; TLS is mandatory; secrets use a managed secret store. Gateway and services enforce RBAC, ownership checks, rate limits, input/schema validation, and correlation-aware audit. Service calls use mTLS or signed service credentials. WebSockets authenticate at handshake and authorize ride membership. Uploads use allowlisted MIME/size, malware scanning, private storage, generated names, and no executable content. Admin money/verification actions require elevated role and immutable audit.

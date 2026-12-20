@@ -1,0 +1,15 @@
+target/
+*.class
+*.log
+.env
+.env.*
+.idea/
+.vscode/
+*.iml
+node_modules/
+dist/
+test-output*.txt
+gateway/test3.txt
+*.jks
+*.p12
+*.pem

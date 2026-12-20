@@ -1,0 +1,7 @@
+# Deployment Architecture
+
+Local is a developer environment with synthetic data and provider mocks. Development is continuously deployed with isolated integration data. QA uses controlled test data and automated integration/security tests. Staging mirrors production with provider sandboxes and release approval. Production uses restricted identities, managed PostgreSQL/PostGIS, Redis, Kafka, private object storage, and centralized observability.
+
+The mobile release path is Flutter build → internal test distribution → QA → staged store release → production rollout. Public TLS/WAF/API Gateway ingress routes to private Spring Boot services. WebSocket/STOMP terminates at the gateway/session tier; services and all data stores remain private. Secrets come from a managed secret store, never source control. Provider connectivity is egress-controlled through adapters.
+
+Databases use backups and point-in-time recovery; Kafka and object storage use retention and replication appropriate to their data class. Scaling boundaries are gateway, stateless services, matching/location workers, WebSocket fanout, Redis, Kafka consumers, and database read capacity. Promotion is Local → Development → QA → Staging → Production with automated gates and human approval before Staging/Production. Deployments are rolling with health checks, backward-compatible expand/contract migrations, smoke tests, and rollback to the prior artifact/configuration. Rollback never blindly reverses an applied migration; forward-compatible remediation is required.
