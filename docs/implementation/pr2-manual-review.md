@@ -37,4 +37,8 @@ All listed findings were corrected before merge. Pricing regression tests and th
 
 ## Merge decision
 
-**Approved for a normal merge into `main`**, subject to repository merge checks. The PR must remain unmerged if GitHub reports a conflict or required check failure. Post-merge `mvn -B verify` on `main` is required before any Release 5 work.
+**Merged by normal merge into `main`** after the `foundation` workflow completed successfully and GitHub reported the PR mergeable. The GitHub merge commit is `1b45dafca9e750ada9e389cf750e13259a937938`, with parents `a79777d2010011add726d1a6fa1a5516071163cd` (`main` before merge) and `2a86b46c9d2a9cb42f800c3106246af4948133b0` (reviewed feature head). PR #2 is merged.
+
+## Post-merge verification
+
+Local `main` was fast-forwarded to the GitHub merge commit. `mvn -B verify` ran again in `gateway/` with real PostgreSQL, embedded Kafka, isolated PostgreSQL restart, and standalone Kafka restart enabled. **BUILD SUCCESS: 81 tests, 0 failures, 0 errors, 0 skipped**, exit code 0. No `-DskipTests` option was used. Raw local log: `gateway/target/pr2-manual-postmerge-verify.log`. No Release 5 work was started.

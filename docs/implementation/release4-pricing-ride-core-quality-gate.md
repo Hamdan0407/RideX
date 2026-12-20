@@ -3,7 +3,7 @@
 **Status: PASSED**
 **Phase completion: 100%**
 **Quality gate: Passed**
-**Recommendation: Complete manual PR review and merge verification before Release 5 authorization**
+**Recommendation: Release 4 is complete; Release 5 requires separate authorization**
 
 ## Final validation
 
@@ -26,4 +26,8 @@ Versioned INR BIKE/MINI/SEDAN pricing has auditable activation and deterministic
 
 No production category prices were hardcoded; approved launch rates must be configured with the audited activation process. The deterministic Chennai route baseline requires provider-backed route and service-area validation before launch. Provider limits, privacy/legal review, capacity planning, Kafka ACL/TLS, and deployment secret management remain pre-launch items. `RIDEX_RIDE_EVENT_SECRET` is required at runtime and must be at least 32 characters. The estimate API returns 503 without an active category rule. Final fare calculation, matching, trip progress, payment, location, notification, rating and Flutter behavior are outside Release 4. There is no known Critical or High defect in the tested Release 4 scope.
 
-V9–V10 are additive. Roll back application traffic to the prior release without dropping new tables; retain outbox/inbox/audit rows for reconciliation. Separate Pricing and Ride deployments require a later migration and gate. Review and merge of the feature PR remain separate repository workflow steps; this gate does not authorize merging or Release 5 implementation.
+V9–V10 are additive. Roll back application traffic to the prior release without dropping new tables; retain outbox/inbox/audit rows for reconciliation. Separate Pricing and Ride deployments require a later migration and gate. This gate does not authorize Release 5 implementation.
+
+## PR #2 manual merge verification
+
+The [manual review record](pr2-manual-review.md) documents the findings, fixes, source/target branches and merge commit `1b45dafca9e750ada9e389cf750e13259a937938`. After the normal merge into `main`, `mvn -B verify` completed again with **81 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS** using the full PostgreSQL and Kafka restart test setup. This merge verification does not authorize Release 5 implementation.
