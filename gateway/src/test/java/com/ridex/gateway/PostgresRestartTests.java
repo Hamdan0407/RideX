@@ -58,6 +58,6 @@ class PostgresRestartTests {
         assertThat(db.queryForObject("select status from onboarding_outbox where event_id=?",String.class,event)).isEqualTo("PUBLISHED");
         for(int i=0;i<60 && db.queryForObject("select count(*) from onboarding_inbox where event_id=?",Integer.class,event)==0;i++)Thread.sleep(100);
         assertThat(db.queryForObject("select count(*) from onboarding_inbox where event_id=?",Integer.class,event)).isEqualTo(1);
-        assertThat(db.queryForObject("select count(*) from flyway_schema_history where success=true",Integer.class)).isEqualTo(8);
+        assertThat(db.queryForObject("select count(*) from flyway_schema_history where success=true",Integer.class)).isEqualTo(10);
     }
 }

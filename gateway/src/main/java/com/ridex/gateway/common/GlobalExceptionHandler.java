@@ -20,6 +20,8 @@ public class GlobalExceptionHandler {
     ResponseEntity<ApiError> validation(MethodArgumentNotValidException ex, HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Request validation failed", ex.getBindingResult().getFieldErrors().stream().map(org.springframework.validation.FieldError::getField).distinct().toList(), request);
     }
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    ResponseEntity<ApiError> unreadable(Exception ex,HttpServletRequest request){return error(HttpStatus.BAD_REQUEST,"VALIDATION_ERROR","Invalid request body",null,request);}
     @ExceptionHandler(ConstraintViolationException.class)
     ResponseEntity<ApiError> constraint(ConstraintViolationException ex, HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Request validation failed", null, request);
@@ -48,6 +50,10 @@ public class GlobalExceptionHandler {
     ResponseEntity<ApiError> state(Exception ex, HttpServletRequest request) { return error(HttpStatus.CONFLICT, "CONFLICT", ex.getMessage(), null, request); }
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<ApiError> badInput(Exception ex, HttpServletRequest request) { return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", ex.getMessage(), null, request); }
+    @ExceptionHandler(com.ridex.gateway.ride.PricingService.PricingUnavailable.class)
+    ResponseEntity<ApiError> pricingUnavailable(Exception ex,HttpServletRequest request){return error(HttpStatus.SERVICE_UNAVAILABLE,"PRICING_UNAVAILABLE","No active pricing configuration for vehicle category",null,request);}
+    @ExceptionHandler(com.ridex.gateway.ride.RideRateLimiter.Exceeded.class)
+    ResponseEntity<ApiError> rideRateLimit(Exception ex,HttpServletRequest request){return error(HttpStatus.TOO_MANY_REQUESTS,"RATE_LIMITED","Rate limit exceeded",null,request);}
     @ExceptionHandler(com.ridex.gateway.driver.OnboardingCommandIdempotency.RateLimitExceeded.class)
     ResponseEntity<ApiError> rateLimit(Exception ex,HttpServletRequest request) { return error(HttpStatus.TOO_MANY_REQUESTS,"RATE_LIMITED","Rate limit exceeded",null,request); }
     private ResponseEntity<ApiError> error(HttpStatus status, String code, String message, Object details, HttpServletRequest request) {

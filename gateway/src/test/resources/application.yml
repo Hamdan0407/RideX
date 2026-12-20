@@ -7,6 +7,10 @@ spring:
   flyway:
     enabled: true
 ridex:
+  ride:
+    event-signing-secret: test-only-ride-event-signature-key-0123456789
+    publisher-enabled: false
+    consumer-enabled: false
   onboarding:
     event-signing-secret: test-only-onboarding-event-signature-key-0123456789
     publisher-enabled: false

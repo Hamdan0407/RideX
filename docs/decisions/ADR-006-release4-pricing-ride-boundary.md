@@ -1,0 +1,11 @@
+# ADR-006 — Release 4 Pricing and Ride boundary
+
+**Status:** Accepted for the authorized Release 4 increment.
+
+Release 4 extends the temporary ADR-005 modular monolith with logical Pricing and Ride modules in the existing Spring Boot deployable. Pricing owns immutable versioned rules, the active rule pointer, activation audit, and estimates. Ride owns rides, ride audit, command idempotency, rate limits, outbox, inbox, and audit receipts. The same PostgreSQL datasource is a temporary deployment constraint; there are no cross-module foreign keys, table joins or direct table writes. Ride calls the Pricing module through its service interface and copies an estimate snapshot and version into its own aggregate.
+
+The user-authorized Release 4 contract chooses `POST /api/v1/rides/estimate`. It supersedes Phase 2's proposed `/fares/estimates` route for this increment. Ride creation omits `paymentMethod` because no payment processing is approved. Only passenger cancellation is exposed. ADMIN may read a ride by ID. SUPPORT_AGENT ride read is denied until case-scoped authorization exists, since support-case workflows are excluded. The only declared ride event consumer is the Ride-owned audit receipt projection; Matching, Notification and Payment consumers remain future scope.
+
+The Ride service uses a transactional outbox and Kafka acknowledgment. RideRequested and RideCancelled envelopes are signed, PII-minimized, versioned, and partitioned by ride UUID. The consumer validates the envelope and uses an event-ID inbox in the receipt transaction. Independent deployments require splitting Pricing and Ride data, separate credentials, service API/event communication, migration reconciliation, and a new gate. The separate deployable assumption in Phase 2 remains the target architecture.
+
+Numeric launch rates are deliberately absent. A secured administrative configuration process must activate approved BIKE, MINI and SEDAN versions before launch; without an active rule the estimate API returns 503. Tests install explicit fixture rules. The deterministic route baseline calculates server-side distance/duration from Chennai coordinates; provider-backed route estimates and service-area boundaries require pre-launch validation against the approved maps provider.

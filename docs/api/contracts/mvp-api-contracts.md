@@ -37,6 +37,7 @@ Pagination: {page: integer, size: integer, totalElements: integer, totalPages: i
 | API-RIDE-001 | POST `/rides` | passenger | pickup/destination/category/paymentMethod → Ride | valid estimate; 10/min; idempotent; own passenger |
 | API-RIDE-002 | GET `/rides/{rideId}` | passenger/driver/support/admin | — → Ride | role + ownership/case scope; 60/min |
 | API-RIDE-003 | POST `/rides/{rideId}/cancel` | passenger/driver/admin | reason → Ride | state/actor rule; idempotent; audit |
+
 | API-RIDE-004 | POST `/rides/{rideId}/accept` or `/reject` | assigned driver | — → Ride | offer ownership/expiry; idempotent; audit |
 | API-RIDE-005 | POST `/rides/{rideId}/arrive` | assigned driver | location → Ride | DRIVER_ARRIVING only; audit |
 | API-RIDE-006 | POST `/rides/{rideId}/start` | assigned driver | location → Ride | passenger presence/valid state; audit |
@@ -142,3 +143,18 @@ Admin document, vehicle, and driver approval/rejection commands require `If-Matc
 | GET `/support/drivers/{driverId}/documents` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
 | GET `/support/drivers/{driverId}/timeline` | DriverOnboardingFlowTests.driverApprovalRequiresDriverAndVehicleDocuments |
 | POST `/admin/onboarding/outbox/{eventId}/replay` | OnboardingOutboxTests.failedEventCanBeAuditedAndReplayedWithoutChangingItsEventId; Release3ApiContractTests.everyRelease3MutationRouteEnforcesAuthenticationAndRole |
+
+### Release 4 implemented API contract addendum
+
+Release 4 authorization selects `POST /api/v1/rides/estimate` as the estimate route. The catalog row above is a Phase 2 design artifact; `/fares/estimates` is not active. The estimate operation persists a Pricing-owned immutable estimate snapshot and version, superseding the catalog's proposed no-mutation note. The Release 4 create request does not accept `paymentMethod` because payment is a later release. Money fields are integer INR paise. Unknown input fields, including passenger-supplied amounts or distances, are rejected with 400.
+
+| Route | Request | Response | Access and status |
+|---|---|---|---|
+| POST `/api/v1/rides/estimate` | `{category: BIKE\|MINI\|SEDAN, pickup:{latitude,longitude}, destination:{latitude,longitude}}` | `{estimateId,currency:"INR",vehicleCategory,estimatedDistanceMeters,estimatedDurationSeconds,fare:{baseFare,distanceFare,timeFare,bookingFee,tax,surgeAmount,waitingFee,discount,totalEstimatedFare},pricingVersion,expiresAt,estimate:true}` | PASSENGER; 200; 30/min; 400 validation; 503 missing pricing configuration |
+| POST `/api/v1/rides` | same route fields; `Idempotency-Key` required | Ride view with `REQUESTED`, estimate snapshot, UUID, passenger ID, timestamps and version | PASSENGER; 201; 10/min; 400/409/429/503 |
+| GET `/api/v1/rides/{rideId}` | ride UUID | Ride view | owning PASSENGER or ADMIN; 200/404; 60/min. Foreign passenger IDs return 404 |
+| GET `/api/v1/rides/{rideId}/timeline` | ride UUID; page/size | paged audit records `{id,rideId,actorId,action,fromStatus,toStatus,reason,correlationId,createdAt}` | owning PASSENGER or ADMIN; 200/404; 60/min |
+| GET `/api/v1/rides` | `page=0`, `size=20` (1–100), optional status, `sort=createdAt,desc\|createdAt,asc` | `{items,page:{page,size,totalElements,totalPages}}` | PASSENGER own history; 200; 60/min |
+| POST `/api/v1/rides/{rideId}/cancel` | `{reason,expectedVersion}` and `Idempotency-Key` | updated Ride view | owning PASSENGER; 200; 10/min; 404 foreign ride; 409 terminal/version conflict |
+
+Ride view contains `id`, `passengerId`, `vehicleCategory`, `pickup`, `destination`, `status`, `estimate`, `cancellationFee` (paise), `cancellationActor`, `cancellationReason`, `cancelledAt`, `createdAt`, `updatedAt`, `version`, and `correlationId`. All responses use `X-Correlation-Id`; errors use `{code,message,details,correlationId}`. ADMIN read by ID is allowed. SUPPORT_AGENT ride read requires case scope under the access matrix; because Release 4 has no support-case workflow, SUPPORT_AGENT receives 403. ADMIN mutation and driver-assigned operations are future work. The estimate route calculates distance/duration server side using the provisional route baseline in the pricing design; launch provider validation remains required.

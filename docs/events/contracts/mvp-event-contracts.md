@@ -50,6 +50,17 @@ All rows use topic `ridex.driver.v1`, producer `driver-service`, declared consum
 
 The signed envelope is serialized JSON in the outbox payload. The publisher claims pending rows, waits for Kafka acknowledgement, then marks `PUBLISHED`; a failed send remains `PENDING` until the retry limit, after which it becomes `FAILED`. The inbox primary key is the event ID, and side effects execute in the same transaction as inbox insertion.
 
+### Release 4 ride event contract addendum
+
+`RideRequested` and `RideCancelled` use topic `ridex.ride.v1`, producer `ride-service`, aggregate type `Ride`, aggregate UUID as partition key, and declared consumer `ride-audit-projection` in group `ridex-ride-audit-v1`. The signature is HMAC-SHA256 with the runtime `RIDEX_RIDE_EVENT_SECRET`. Envelope fields follow the v1 definition above and are validated by the consumer. Payloads contain no coordinates, passenger ID, contact information, document content or payment data.
+
+| Event | Required `data` | Transaction and receipt |
+|---|---|---|
+| RideRequested | `rideId`, `status:"REQUESTED"`, `category`, `pricingVersion` | Ride and outbox row commit together; publisher marks `PUBLISHED` after Kafka acknowledgement; consumer writes event-ID inbox and audit receipt atomically |
+| RideCancelled | `rideId`, cancellation `status`, `cancellationActor`, `cancellationFeePaise:0` | Ride status/version, audit and outbox commit together; same publisher and inbox behavior |
+
+The outbox claims with a lease and PostgreSQL `FOR UPDATE SKIP LOCKED`, retries with bounded exponential backoff, and enters `FAILED` after five failed attempts. Redelivery is safe through the persistent inbox. Invalid envelopes do not create receipts and are handled by the Kafka error handler and `ridex.ride.v1.dlq.v1`. Additive fields preserve v1 compatibility; breaking payload changes require a new topic/version. Matching, Notification and Payment subscriptions in the Phase 2 catalog are future design targets. No such consumer is active in Release 4.
+
 Release 3 publisher contract: `ridex.driver.v1` is partitioned by aggregate UUID. The outbox envelope includes `eventId`, `eventType`, `eventVersion=1`, `topic`, `producer=driver-service`, `consumers`, `correlationId`, `causationId`, `aggregateId`, `aggregateType`, `occurredAt`, `partitionKey`, and `data`. Five failed attempts or a permanent delivery exception enter `FAILED`; the row remains queryable and can be audited and requeued through the ADMIN-only replay command. The inbox stores `eventId` with a unique primary key. The Driver-owned audit receipt consumer validates required payloads, signature, and event ID; nonempty causation/correlation values are enforced; Kafka ACL/TLS and retention are pre-launch deployment checks.
 
 Every event requires the envelope fields above; optional fields are reason, providerReference, actualDistance, actualDuration, and location where relevant. Duplicate events produce no second side effect. Consumer groups are `<service>-v1`; replay is isolated to a new group and must not mutate money without reconciliation approval.

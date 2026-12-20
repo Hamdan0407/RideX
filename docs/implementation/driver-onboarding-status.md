@@ -1,6 +1,6 @@
 # Release 3 implementation status
 
-**Decision: PASSED. Phase completion: 100%.** The [quality-gate report](driver-onboarding-quality-gate.md) records the final 60-test `mvn -B verify` result. Release 4 implementation has not started.
+**Decision: PASSED. Phase completion: 100%.** The [quality-gate report](driver-onboarding-quality-gate.md) records the final 60-test `mvn -B verify` result. Release 4 is tracked in its own implementation status and gate report.
 
 | Area | Implementation | Verification |
 |---|---|---|
