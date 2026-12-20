@@ -15,13 +15,13 @@
 | NFR-009 | mobile journeys | Flutter design scope | product/user stories | widget/accessibility |
 | NFR-010 | E4/E5 | Matching/Location/Ride | capacity model | load/stress/soak |
 
-All requirements map to Phase 2 artifacts; Phase 3 implementation references remain intentionally unassigned until approval.
+Requirements are mapped to their approved design and to implementation evidence as each release is completed. Future release rows remain design mappings.
 
 ## Release 3 implementation evidence
 
 | Requirement | Implementation | Endpoint / event | Data | Test evidence |
 |---|---|---|---|---|
-| FR-003, FR-026 | DriverService, DriverStatusService, AdminOnboardingController, OnboardingCommandIdempotency | `/api/v1/drivers/*`, `/api/v1/admin/*`; nine required onboarding events plus DriverProfileUpdated and DriverDocumentDeleted | drivers, vehicles, driver_documents, onboarding_audit_events, onboarding_command_idempotency, onboarding_api_rate_limits; Flyway V2–V5, V7–V8 | DriverOnboardingFlowTests (flow, profile update, API reads and event envelopes), DriverStatusRulesTests, Release3ApiContractTests (idempotency, client versions, pagination, rate limit, document deletion); full per-endpoint negative matrix pending |
+| FR-003, FR-026 | DriverService, DriverStatusService, AdminOnboardingController, OnboardingCommandIdempotency | `/api/v1/drivers/*`, `/api/v1/admin/*`; nine required onboarding events plus DriverProfileUpdated and DriverDocumentDeleted | drivers, vehicles, driver_documents, onboarding_audit_events, onboarding_command_idempotency, onboarding_api_rate_limits; Flyway V2–V5, V7–V8 | DriverOnboardingFlowTests (flow, profile update, API reads and event envelopes), DriverStatusRulesTests, Release3ApiContractTests (idempotency, client versions, pagination, rate limit, document deletion); direct endpoint flow assertions and shared role/error matrix |
 | FR-004, FR-025 | audit writes, correlation filter, signed event envelope | review/deletion/replay endpoints; onboarding events | onboarding_audit_events | DriverOnboardingFlowTests, Release3ApiContractTests, OnboardingOutboxTests, Release3EventConsumerContractTests |
 | NFR-004, NFR-005 | SecurityConfig, JwtAuthenticationFilter, document metadata validation, signed Kafka envelopes | protected onboarding APIs | private metadata only | OnboardingSecurityTests, Release3ApiContractTests (role matrix, deletion IDOR, secret-safe errors), DriverOnboardingFlowTests, Release3EventConsumerContractTests (unsigned and tampered event denial); deployment ACL/encryption validation remains pre-launch |
 | NFR-006 | OnboardingOutboxService, OnboardingOutboxPublisher, OnboardingInbox, OnboardingEventConsumer | v1 onboarding events, `ridex.driver.v1` and DLQ; declared `driver-audit-projection` consumer | onboarding_outbox, onboarding_inbox, onboarding_event_receipts; Flyway V3–V4, V6 | OnboardingOutboxTests, PostgresMigrationTests, KafkaDeliveryTests, PostgresKafkaDeliveryTests, Release3EventConsumerContractTests, StandaloneKafkaRestartTests; broker and database restart tests with isolated processes |
@@ -29,3 +29,17 @@ All requirements map to Phase 2 artifacts; Phase 3 implementation references rem
 | NFR-008 | Flyway V2–V8; ADR-005 | versioned APIs/events | driver-owned tables, outbox, consumer receipts, command idempotency, API rate limits | PostgresMigrationTests and PostgresRestartTests on PostgreSQL 18; ServiceBoundaryTests enforce source/migration ownership in the temporary modular monolith |
 
 The authoritative Release 3 decision and exact final validation result are in `docs/implementation/driver-onboarding-quality-gate.md`. This matrix maps the Release 3 implementation and test classes; Phase 2 design entries for later releases remain future scope.
+
+## Release 4 implementation evidence
+
+| Requirement | Implementation | API/event contract | Migration | Direct tests |
+|---|---|---|---|---|
+| FR-010, FR-011 | `RideController`, `RideService`, `PricingService`, `RouteEstimator` | API-RIDE-001, API-FARE-001; RideRequested | V9 rides, fare_estimates, pricing_rules | Release4RideFlowTests, Release4PricingAndContractTests, Release4PostgresKafkaTests |
+| FR-013, FR-014 | `RideStateMachine`, versioned ride updates, `RideCommandExecutor` | API-RIDE-003; RideCancelled | V9 rides.version, ride_command_idempotency | Release4RideFlowTests, Release4PricingAndContractTests, Release4PostgresKafkaTests |
+| FR-016 | `RideService.cancel` | API-RIDE-003; RideCancelled | V9 cancellation fields and audit | Release4RideFlowTests, Release4PostgresKafkaTests |
+| FR-027 | `PricingConfiguration`, `PricingService`; integer paise and HALF_UP rounding | API-FARE-001; no final-fare command in Release 4 | V9 pricing_rules, pricing_rule_activations, fare_estimates | Release4PricingAndContractTests |
+| FR-025, NFR-004, NFR-005 | SecurityConfig, ownership checks, strict ride DTOs, ride audit | `/api/v1/rides` and RideRequested/RideCancelled | V9 ride_audit_events | Release4RideFlowTests, Release4PricingAndContractTests |
+| NFR-006, NFR-007 | Ride outbox, Kafka broker, signed consumer, receipt inbox, correlation, metrics | `ridex.ride.v1` envelope and DLQ | V9 ride_outbox, ride_event_inbox, ride_event_receipts | Release4OutboxReliabilityTests, Release4PostgresKafkaTests |
+| NFR-008 | versioned API/event and logical Pricing/Ride ownership | ADR-006, API/event contract addendum | Flyway V9–V10 | Release4PostgresKafkaTests, PostgresMigrationTests |
+
+This Release 4 mapping covers only the Ride and Pricing parts of the broad FR ranges. Matching, trip progress, final fare, payment and other future parts remain assigned to later releases. The Release 4 quality-gate report is authoritative for actual test results and decision.

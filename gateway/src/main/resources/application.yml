@@ -1,4 +1,7 @@
 spring:
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
   application:
     name: ridex-gateway
   datasource:
@@ -33,6 +36,8 @@ logging:
   pattern:
     level: "%5p [correlationId=%X{correlationId}]"
 ridex:
+  ride:
+    event-signing-secret: ${RIDEX_RIDE_EVENT_SECRET}
   onboarding:
     event-signing-secret: ${RIDEX_ONBOARDING_EVENT_SECRET}
   security:

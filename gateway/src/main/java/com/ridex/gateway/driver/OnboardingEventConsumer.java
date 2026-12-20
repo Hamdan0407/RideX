@@ -92,7 +92,6 @@ public class OnboardingEventConsumer {
 
 @Configuration
 @EnableKafka
-@ConditionalOnProperty(name="ridex.onboarding.consumer-enabled",havingValue="true",matchIfMissing=true)
 class OnboardingConsumerConfiguration {
     @Bean
     DefaultErrorHandler onboardingErrorHandler(KafkaTemplate<String,String> template) {

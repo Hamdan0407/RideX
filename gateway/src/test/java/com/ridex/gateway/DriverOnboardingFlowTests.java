@@ -57,6 +57,8 @@ class DriverOnboardingFlowTests {
       .content("{\"category\":\"BIKE\",\"registrationNumber\":\"TN-"+driverId+"\"}"))
       .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
   UUID vehicleId=UUID.fromString(parse(vehicle).get("id").asText());
+  assertThat(parse(mvc.perform(get("/api/v1/drivers/me/vehicles/"+vehicleId).header("Authorization",driverToken))
+      .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("id").asText()).isEqualTo(vehicleId.toString());
   mvc.perform(get("/api/v1/drivers/me/vehicles/"+vehicleId).header("Authorization",token(UUID.randomUUID(),"PASSENGER"))).andExpect(status().isNotFound());
   mvc.perform(post("/api/v1/drivers/me/vehicles/"+vehicleId+"/documents").header("Idempotency-Key",java.util.UUID.randomUUID().toString()).header("Authorization",token(UUID.randomUUID(),"PASSENGER")).contentType("application/json")
       .content("{\"documentType\":\"INSURANCE\",\"storageKey\":\"private/other\",\"mimeType\":\"application/pdf\",\"fileSize\":1024,\"expiryDate\":\"2099-01-01\"}"))

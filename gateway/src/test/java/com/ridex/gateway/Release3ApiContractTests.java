@@ -16,6 +16,7 @@ class Release3ApiContractTests {
     @Autowired MockMvc mvc;
     @Autowired JwtService jwt;
     @Autowired org.springframework.jdbc.core.JdbcTemplate db;
+    @Autowired com.ridex.gateway.driver.OnboardingOutboxService outbox;
     private String token(String role){return "Bearer "+jwt.issue(UUID.randomUUID(),role);}
 
     @Test void routeAuthenticationRoleAndPaginationMatrix() throws Exception {
@@ -205,5 +206,16 @@ class Release3ApiContractTests {
         mvc.perform(post("/api/v1/drivers/me/vehicles").header("Authorization",owner).header("Idempotency-Key",UUID.randomUUID().toString())
             .contentType("application/json").content(valid))
             .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONFLICT"));
+    }
+    @Test void adminCanReplayOnlyFailedOutboxEventsWithAuditAndIdempotency() throws Exception {
+        UUID event=outbox.enqueue(UUID.randomUUID(),"Driver","DriverRegistered","ridex.driver.v1","replay-api","{}");
+        db.update("update onboarding_outbox set status='FAILED',retry_count=5 where event_id=?",event);
+        String admin=token("ADMIN"),path="/api/v1/admin/onboarding/outbox/"+event+"/replay",key=UUID.randomUUID().toString();
+        mvc.perform(post(path).header("Authorization",admin).header("Idempotency-Key",key))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING"));
+        mvc.perform(post(path).header("Authorization",admin).header("Idempotency-Key",key))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING"));
+        org.assertj.core.api.Assertions.assertThat(db.queryForObject("select status from onboarding_outbox where event_id=?",String.class,event)).isEqualTo("PENDING");
+        org.assertj.core.api.Assertions.assertThat(db.queryForObject("select count(*) from onboarding_audit_events where action='OUTBOX_REPLAY_REQUESTED' and reason=?",Integer.class,event.toString())).isEqualTo(1);
     }
 }

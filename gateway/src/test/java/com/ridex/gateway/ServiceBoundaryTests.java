@@ -40,4 +40,13 @@ class ServiceBoundaryTests {
         String driver=Files.readString(root.resolve("driver").resolve("DriverService.java"));
         assertThat(driver).contains("user_id").doesNotContain("join users");
     }
+    @Test void release4ModulesDoNotQueryOtherDomainTables() throws Exception {
+        noTableReference(root.resolve("ride"),"users","refresh_tokens","drivers","vehicles","driver_documents",
+            "onboarding_outbox","onboarding_inbox","onboarding_audit_events");
+        String pricing=Files.readString(root.resolve("ride").resolve("PricingService.java"))
+            +Files.readString(root.resolve("ride").resolve("PricingConfiguration.java"));
+        assertThat(pricing.toLowerCase()).doesNotContain("from rides","join rides","update rides","into rides");
+        String migration=Files.readString(migrations.resolve("V9__pricing_ride_core.sql")).toLowerCase();
+        assertThat(migration).doesNotContain("references users","references drivers","references fare_estimates");
+    }
 }
