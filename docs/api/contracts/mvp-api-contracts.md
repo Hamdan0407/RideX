@@ -33,10 +33,10 @@ Pagination: {page: integer, size: integer, totalElements: integer, totalPages: i
 | API-DRIVER-002 | POST `/drivers/me/documents` | passenger/driver | documentType/storageKey/mimeType/fileSize/expiryDate → empty 200 | driver document types; expiry required for licence; private storage; audit |
 | API-VEHICLE-001 | POST `/drivers/me/vehicles` | passenger/driver | VehicleRequest → VehicleView | unique registration; own driver; audit |
 | API-DRIVER-003 | PUT `/drivers/me/availability` | driver | online:boolean/location → status | approved driver; 10/sec; audit |
-| API-FARE-001 | POST `/fares/estimates` | passenger | pickup/destination/category → FareEstimate | Chennai/service area; 30/min; no mutation |
-| API-RIDE-001 | POST `/rides` | passenger | pickup/destination/category/paymentMethod → Ride | valid estimate; 10/min; idempotent; own passenger |
-| API-RIDE-002 | GET `/rides/{rideId}` | passenger/driver/support/admin | — → Ride | role + ownership/case scope; 60/min |
-| API-RIDE-003 | POST `/rides/{rideId}/cancel` | passenger/driver/admin | reason → Ride | state/actor rule; idempotent; audit |
+| API-FARE-001 | POST `/rides/estimate` | passenger | pickup/destination/category → FareEstimate | Chennai/service area; 30/min; persists estimate/version in Pricing |
+| API-RIDE-001 | POST `/rides` | passenger | pickup/destination/category → Ride | calculates fresh estimate; 10/min; idempotent; own passenger |
+| API-RIDE-002 | GET `/rides/{rideId}` | owning passenger/admin | — → Ride | ownership or ADMIN; 60/min; support case access deferred |
+| API-RIDE-003 | POST `/rides/{rideId}/cancel` | owning passenger | reason,expectedVersion → Ride | state/actor rule; idempotent; audit; driver/admin cancellation deferred |
 
 | API-RIDE-004 | POST `/rides/{rideId}/accept` or `/reject` | assigned driver | — → Ride | offer ownership/expiry; idempotent; audit |
 | API-RIDE-005 | POST `/rides/{rideId}/arrive` | assigned driver | location → Ride | DRIVER_ARRIVING only; audit |
@@ -146,7 +146,7 @@ Admin document, vehicle, and driver approval/rejection commands require `If-Matc
 
 ### Release 4 implemented API contract addendum
 
-Release 4 authorization selects `POST /api/v1/rides/estimate` as the estimate route. The catalog row above is a Phase 2 design artifact; `/fares/estimates` is not active. The estimate operation persists a Pricing-owned immutable estimate snapshot and version, superseding the catalog's proposed no-mutation note. The Release 4 create request does not accept `paymentMethod` because payment is a later release. Money fields are integer INR paise. Unknown input fields, including passenger-supplied amounts or distances, are rejected with 400.
+Release 4 authorization selects `POST /api/v1/rides/estimate` as the estimate route. The estimate operation persists a Pricing-owned immutable estimate snapshot and version. The Release 4 create request does not accept `paymentMethod` because payment is a later release. Money fields are integer INR paise. Unknown input fields, including passenger-supplied amounts or distances, are rejected with 400. The future `/fares/estimates` route, payment method on ride creation, and driver/support/admin ride commands from the Phase 2 target design require separate approval and contracts before implementation.
 
 | Route | Request | Response | Access and status |
 |---|---|---|---|

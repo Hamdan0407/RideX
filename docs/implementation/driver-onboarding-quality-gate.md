@@ -3,7 +3,7 @@
 **Status:** PASSED
 **Phase completion:** 100%
 **Quality gate:** Passed
-**Recommendation:** Proceed to Release 4 — Pricing and Ride Core. Release 4 implementation has not started.
+**Recommendation at the Release 3 gate:** Proceed to Release 4 — Pricing and Ride Core.
 
 ## Final validation
 
@@ -23,7 +23,7 @@ The run used PostgreSQL 18 at `jdbc:postgresql://localhost:5432/ridex_release3_t
 
 The [API contract](../api/contracts/mvp-api-contracts.md) maps every Release 3 endpoint to its direct flow assertion and shared authorization/error tests. The [event contract](../events/contracts/mvp-event-contracts.md) maps each event to its producer and consumer tests. The [traceability matrix](../traceability/requirements-traceability-matrix.md) maps FR/NFR IDs to implementation, migrations, contracts, and tests. ADR-005 accepts the temporary modular monolith boundary; Identity owns V1 tables, Driver/Vehicle owns V2–V8 tables, and source/migration tests reject cross-module SQL. The only declared active Release 3 downstream consumer is the Driver-owned audit projection; each event was delivered to it on PostgreSQL and standalone Kafka.
 
-The final change set was reviewed against the API/event contracts, ownership rules, and test results. `git diff --check` reported no whitespace errors. The Release 3 changes are recorded on the local `main` branch; no staging or production deployment was performed.
+The final change set was reviewed against the API/event contracts, ownership rules, and test results. `git diff --check` reported no whitespace errors. The Release 3 changes are recorded in commit `4725e36` on the Release 3 feature branch, which is included in PR #2's Git history; no staging or production deployment was performed.
 
 ## Remaining pre-launch validation
 

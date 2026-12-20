@@ -1,7 +1,7 @@
 Release 4 final local validation — 20 December 2026
 Command: mvn -B verify (gateway/)
 Environment: PostgreSQL 18 at jdbc:postgresql://localhost:5432/ridex_release3_test; isolated PostgreSQL 18 restart cluster at localhost:5543; embedded Kafka and standalone Kafka 3.8.1 at 127.0.0.1:19092. RIDEX_TEST_POSTGRES_URL, RIDEX_RESTART_PG_CTL, RIDEX_RESTART_PG_DATA, and RIDEX_STANDALONE_KAFKA_PID were set.
-Result: BUILD SUCCESS; Tests run: 80, Failures: 0, Errors: 0, Skipped: 0. No -DskipTests.
-DriverOnboardingFlowTests 7; DriverStatusRulesTests 1; GatewayApplicationTests 1; IdentityIntegrationTests 2; KafkaDeliveryTests 1; OnboardingOutboxTests 9; OnboardingSecurityTests 6; PostgresKafkaDeliveryTests 7; PostgresMigrationTests 6; PostgresRestartTests 1; Release3ApiContractTests 12; Release3EventConsumerContractTests 3; Release4OutboxReliabilityTests 4; Release4PostgresKafkaTests 7; Release4PricingAndContractTests 4; Release4RideFlowTests 4; ServiceBoundaryTests 3; StandaloneKafkaRestartTests 2.
+Result: BUILD SUCCESS; Tests run: 81, Failures: 0, Errors: 0, Skipped: 0. No -DskipTests.
+DriverOnboardingFlowTests 7; DriverStatusRulesTests 1; GatewayApplicationTests 1; IdentityIntegrationTests 2; KafkaDeliveryTests 1; OnboardingOutboxTests 9; OnboardingSecurityTests 6; PostgresKafkaDeliveryTests 7; PostgresMigrationTests 6; PostgresRestartTests 1; Release3ApiContractTests 12; Release3EventConsumerContractTests 3; Release4OutboxReliabilityTests 4; Release4PostgresKafkaTests 7; Release4PricingAndContractTests 5; Release4RideFlowTests 4; ServiceBoundaryTests 3; StandaloneKafkaRestartTests 2.
 Flyway: Successfully validated 10 migrations, including V9 pricing/ride core and V10 ride API rate limits, against PostgreSQL and clean H2.
-Local raw log: gateway/target/release4-verify-gate.log (build output, not committed).
+Local raw log: gateway/target/pr2-manual-premerge-verify.log (build output, not committed).

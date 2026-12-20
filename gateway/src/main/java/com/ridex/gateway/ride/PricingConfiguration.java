@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Configuration operations run only through an audited, authenticated administrative process. */
 @Service
 public class PricingConfiguration {
+    private static final long MAX_RULE_AMOUNT_PAISE=1_000_000_000L;
     private final JdbcTemplate db;
     public PricingConfiguration(JdbcTemplate db){this.db=db;}
     public record Rule(String category,String version,long basePaise,long distancePaisePerKm,long timePaisePerMinute,
@@ -21,7 +22,11 @@ public class PricingConfiguration {
         if(!Set.of("BIKE","MINI","SEDAN").contains(rule.category())||rule.version()==null||rule.version().isBlank()
             ||rule.basePaise()<0||rule.distancePaisePerKm()<0||rule.timePaisePerMinute()<0||rule.bookingPaise()<0
             ||rule.taxBasisPoints()<0||rule.taxBasisPoints()>10000||rule.surgeBasisPoints()<10000||rule.surgeBasisPoints()>30000
-            ||rule.waitingPaise()<0||rule.discountPaise()<0)throw new IllegalArgumentException("invalid pricing rule");
+            ||rule.waitingPaise()<0||rule.discountPaise()<0
+            ||rule.basePaise()>MAX_RULE_AMOUNT_PAISE||rule.distancePaisePerKm()>MAX_RULE_AMOUNT_PAISE
+            ||rule.timePaisePerMinute()>MAX_RULE_AMOUNT_PAISE||rule.bookingPaise()>MAX_RULE_AMOUNT_PAISE
+            ||rule.waitingPaise()>MAX_RULE_AMOUNT_PAISE||rule.discountPaise()>MAX_RULE_AMOUNT_PAISE)
+            throw new IllegalArgumentException("invalid pricing rule");
         UUID id=UUID.randomUUID();OffsetDateTime now=OffsetDateTime.now(ZoneOffset.UTC);
         db.update("insert into pricing_rules(id,category,pricing_version,base_paise,distance_paise_per_km,time_paise_per_minute,booking_paise,tax_basis_points,surge_basis_points,waiting_paise,discount_paise,created_at,created_by) values(?,?,?,?,?,?,?,?,?,?,?,?,?)",
             id,rule.category(),rule.version(),rule.basePaise(),rule.distancePaisePerKm(),rule.timePaisePerMinute(),rule.bookingPaise(),rule.taxBasisPoints(),rule.surgeBasisPoints(),rule.waitingPaise(),rule.discountPaise(),now,actor);

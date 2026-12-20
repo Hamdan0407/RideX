@@ -3,20 +3,20 @@
 **Status: PASSED**
 **Phase completion: 100%**
 **Quality gate: Passed**
-**Recommendation: Release 4 is ready for CodeRabbit review; Release 5 requires separate authorization**
+**Recommendation: Complete manual PR review and merge verification before Release 5 authorization**
 
 ## Final validation
 
-On 20 December 2026, `mvn -B verify` completed in `gateway/` with **80 tests, 0 failures, 0 errors, 0 skipped**, and `BUILD SUCCESS` (exit code 0). The final run used PostgreSQL 18 at `jdbc:postgresql://localhost:5432/ridex_release3_test`, an isolated PostgreSQL 18 restart cluster at port 5543, embedded Kafka for delivery/consumer/DLQ tests, and standalone Kafka 3.8.1 at port 19092 for a real broker restart. `RIDEX_TEST_POSTGRES_URL`, `RIDEX_RESTART_PG_CTL`, `RIDEX_RESTART_PG_DATA`, and `RIDEX_STANDALONE_KAFKA_PID` enabled the external dependency tests. The final Maven log is `gateway/target/release4-verify-gate.log` locally; the tracked test summary is [release4-verify-evidence.txt](release4-verify-evidence.txt). Flyway validated and applied V1–V10 on PostgreSQL and on a clean H2 test database. No tests were skipped and no `-DskipTests` option was used. Maven has no configured static analysis plugin.
+On 20 December 2026, the manual-review remediation was validated with `mvn -B verify` in `gateway/`: **81 tests, 0 failures, 0 errors, 0 skipped**, and `BUILD SUCCESS` (exit code 0). The run used PostgreSQL 18 at `jdbc:postgresql://localhost:5432/ridex_release3_test`, an isolated PostgreSQL 18 restart cluster at port 5543, embedded Kafka for delivery/consumer/DLQ tests, and standalone Kafka 3.8.1 at port 19092 for a real broker restart. `RIDEX_TEST_POSTGRES_URL`, `RIDEX_RESTART_PG_CTL`, `RIDEX_RESTART_PG_DATA`, and `RIDEX_STANDALONE_KAFKA_PID` enabled the external dependency tests. The Maven log is `gateway/target/pr2-manual-premerge-verify.log` locally; the tracked test summary is [release4-verify-evidence.txt](release4-verify-evidence.txt). Flyway validated and applied V1–V10 on PostgreSQL and on a clean H2 test database. No tests were skipped and no `-DskipTests` option was used. Maven has no configured static analysis plugin.
 
 | Gate area | Direct evidence |
 |---|---|
-| Pricing, rounding, version/activation audit, invalid routes/categories | `Release4PricingAndContractTests`: 4 passed; `Release4RideFlowTests`: 4 passed |
+| Pricing, rounding, version/activation audit, surge, capped discount, invalid routes/categories | `Release4PricingAndContractTests`: 5 passed; `Release4RideFlowTests`: 4 passed |
 | Estimate API, ride creation/history/timeline, ownership, role checks, IDOR, cancellation, idempotency, version conflicts, rate limit and error/correlation format | `Release4RideFlowTests`: 4 passed; `Release4PostgresKafkaTests`: 7 passed |
 | Transactional rollback, post-commit Kafka acknowledgement, concurrent claims, concurrent cancellation, duplicate receipt prevention, retry, FAILED state, expired claim recovery and DLQ | `Release4OutboxReliabilityTests`: 4 passed; `Release4PostgresKafkaTests`: 7 passed |
-| API and event contract envelope, HMAC signature, topic/partition key, minimal payload, consumer receipt | `Release4PricingAndContractTests`: 4 passed; `Release4PostgresKafkaTests`: 7 passed |
+| API and event contract envelope, HMAC signature, topic/partition key, minimal payload, consumer receipt | `Release4PricingAndContractTests`: 5 passed; `Release4PostgresKafkaTests`: 7 passed |
 | Migration and logical ownership | `PostgresMigrationTests`: 6 passed; `PostgresRestartTests`: 1 passed; `ServiceBoundaryTests`: 3 passed |
-| Existing identity/onboarding, security, health/metrics and standalone Kafka restart regression | The remaining classes in the final 80-test run, including `StandaloneKafkaRestartTests`: 2 passed |
+| Existing identity/onboarding, security, health/metrics and standalone Kafka restart regression | The remaining classes in the 81-test run, including `StandaloneKafkaRestartTests`: 2 passed |
 
 ## Implemented scope
 

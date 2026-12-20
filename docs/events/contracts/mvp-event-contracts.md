@@ -11,13 +11,14 @@ Envelope: `{eventId, eventType, eventVersion:"1", topic, producer, consumers[], 
 | VehicleRegistered/Approved/Rejected | driver | Driver → `driver-audit-projection` (Release 3) | driverId,vehicleId,category? | vehicle order; restricted |
 | DriverApproved/Rejected | driver | Driver → `driver-audit-projection` (Release 3); Ride (future) | driverId | driver order; restricted |
 | DriverOnline/Offline | location | Driver → Matching, Audit | driverId,location? | driver order; location restricted |
-| RideRequested | ride | Ride → Matching, Notification | rideId,passengerId,category,pickup,destination | ride order; location restricted |
+| RideRequested | `ridex.ride.v1` | Ride → `ride-audit-projection` (Release 4); Matching/Notification later | rideId,status,category,pricingVersion | ride UUID order; no coordinates or passenger ID |
 | DriverSearchStarted | matching | Matching → Audit | rideId,searchAttempt,radius | ride order |
 | DriverOfferCreated/Expired | matching | Matching → Driver,Ride | rideId,driverId,offerId,expiresAt | offer order |
 | DriverRejectedRide | matching | Driver → Matching,Ride | rideId,driverId,reason | ride order |
 | DriverAssigned | ride | Ride → Driver,Passenger,Notification | rideId,driverId | ride order |
 | DriverArrived | ride | Ride → Passenger,Notification | rideId,location | ride order; location restricted |
-| RideStarted/Completed/Cancelled | ride | Ride → Payment,Notification,Audit | rideId,actor,reason?,actuals? | ride order |
+| RideCancelled | `ridex.ride.v1` | Ride → `ride-audit-projection` (Release 4); Payment/Notification later | rideId,status,cancellationActor,cancellationFeePaise | ride UUID order; reason retained in Ride audit only |
+| RideStarted/Completed | ride | Ride → Payment,Notification,Audit (future) | rideId,actor,reason?,actuals? | ride order; not active in Release 4 |
 | PaymentInitiated/Succeeded/Failed | finance | Payment → Ride,Ledger,Notification | paymentId,rideId,amount,status,providerRef? | payment order; financial restricted |
 | RefundRequested/Completed | finance | Payment/Ledger → Audit,Notification | refundId,paymentId,amount,reason,status | finance order; financial restricted |
 | RatingSubmitted | rating | Rating → Passenger,Driver,Audit | ratingId,rideId,score | ride order |

@@ -31,7 +31,7 @@ public class PricingService {
         if(!Set.of("BIKE","MINI","SEDAN").contains(request.category()))
             throw new IllegalArgumentException("unsupported vehicle category");
         RouteEstimator.Route route=routes.estimate(request.pickup(),request.destination());
-        var rows=db.queryForList("select p.pricing_version,p.base_paise,p.distance_paise_per_km,p.time_paise_per_minute,p.booking_paise,p.tax_basis_points,p.surge_basis_points,p.waiting_paise,p.discount_paise from pricing_rules p join active_pricing_rules a on a.rule_id=p.id where a.category=?",request.category());
+        var rows=db.queryForList("select p.pricing_version,p.base_paise,p.distance_paise_per_km,p.time_paise_per_minute,p.booking_paise,p.tax_basis_points,p.surge_basis_points,p.waiting_paise,p.discount_paise from pricing_rules p join active_pricing_rules a on a.rule_id=p.id and a.category=p.category where a.category=?",request.category());
         if(rows.size()!=1)throw new PricingUnavailable();
         Map<String,Object> rule=rows.get(0);
         long base=number(rule,"base_paise");
@@ -39,11 +39,13 @@ public class PricingService {
             .multiply(BigDecimal.valueOf(route.distanceMeters())).divide(BigDecimal.valueOf(1000),6,RoundingMode.HALF_UP));
         long time=round(BigDecimal.valueOf(number(rule,"time_paise_per_minute"))
             .multiply(BigDecimal.valueOf(route.durationSeconds())).divide(BigDecimal.valueOf(60),6,RoundingMode.HALF_UP));
-        long booking=number(rule,"booking_paise"),waiting=number(rule,"waiting_paise"),discount=number(rule,"discount_paise");
+        long booking=number(rule,"booking_paise"),waiting=number(rule,"waiting_paise"),configuredDiscount=number(rule,"discount_paise");
         long core=Math.addExact(Math.addExact(base,distance),time);
         long surge=round(BigDecimal.valueOf(core).multiply(BigDecimal.valueOf(number(rule,"surge_basis_points")-10000))
             .divide(BigDecimal.valueOf(10000),6,RoundingMode.HALF_UP));
-        long beforeTax=Math.max(0,Math.subtractExact(Math.addExact(Math.addExact(core,booking),Math.addExact(surge,waiting)),discount));
+        long beforeDiscount=Math.addExact(Math.addExact(core,booking),Math.addExact(surge,waiting));
+        long discount=Math.min(beforeDiscount,configuredDiscount);
+        long beforeTax=Math.subtractExact(beforeDiscount,discount);
         long tax=round(BigDecimal.valueOf(beforeTax).multiply(BigDecimal.valueOf(number(rule,"tax_basis_points")))
             .divide(BigDecimal.valueOf(10000),6,RoundingMode.HALF_UP));
         long total=Math.addExact(beforeTax,tax);

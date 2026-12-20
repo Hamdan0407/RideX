@@ -18,7 +18,7 @@ stateDiagram-v2
  SEARCHING_DRIVER --> CANCELLED_BY_SYSTEM: no driver
 ```
 
-Every transition is command-authorized, validates current version and actor ownership, writes a transition/audit record, emits the corresponding v1 event through outbox, and returns the prior result for duplicate idempotency keys. Invalid transitions return 409. Ride owns the authoritative state; payment states are terminal finance states linked after completion.
+The target lifecycle requires command authorization, current-version and actor checks, transition audit, and approved v1 event behavior through the outbox. Invalid transitions return 409. Ride owns the authoritative state; payment states are future finance states linked after completion. The implemented Release 4 subset and its event limits are specified below.
 
 ## Release 4 implemented subset
 

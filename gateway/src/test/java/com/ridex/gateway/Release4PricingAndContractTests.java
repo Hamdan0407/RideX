@@ -33,6 +33,15 @@ class Release4PricingAndContractTests {
         assertThrows(IllegalArgumentException.class,()->pricing.calculate(new EstimateRequest("BIKE",new Location(13.0827,80.2707),new Location(13.0827,80.2707))));
         assertThrows(IllegalArgumentException.class,()->pricing.calculate(new EstimateRequest("BIKE",new Location(Double.NaN,80.2707),new Location(13.0674,80.2376))));
         assertThrows(IllegalArgumentException.class,()->config.createAndActivate(new PricingConfiguration.Rule("SEDAN","invalid",-1,0,0,0,0,10000,0,0),UUID.randomUUID(),"bad","bad"));
+        assertThrows(IllegalArgumentException.class,()->config.createAndActivate(new PricingConfiguration.Rule("SEDAN","too-large",1_000_000_001L,0,0,0,0,10000,0,0),UUID.randomUUID(),"bad","bad"));
+    }
+    @Test void surgeAndDiscountStayConsistentWithTotalAndAuditPreviousVersion(){
+        UUID actor=UUID.randomUUID();
+        UUID first=config.createAndActivate(new PricingConfiguration.Rule("SEDAN",UUID.randomUUID().toString(),1000,0,0,0,0,15000,0,0),actor,"surge fixture","pricing-review");
+        assertThat(pricing.calculate(route("SEDAN")).fare()).isEqualTo(new FareBreakdown(1000,0,0,0,0,500,0,0,1500));
+        UUID second=config.createAndActivate(new PricingConfiguration.Rule("SEDAN",UUID.randomUUID().toString(),1000,0,0,0,0,10000,0,5000),actor,"discount fixture","pricing-review");
+        assertThat(pricing.calculate(route("SEDAN")).fare()).isEqualTo(new FareBreakdown(1000,0,0,0,0,0,0,1000,0));
+        assertThat(db.queryForObject("select previous_rule_id from pricing_rule_activations where activated_rule_id=?",UUID.class,second)).isEqualTo(first);
     }
     @Test void release4StateMachineRejectsDriverAndTerminalTransitions(){
         states.validate("REQUESTED","SEARCHING_DRIVER","SYSTEM");
