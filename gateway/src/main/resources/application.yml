@@ -21,6 +21,10 @@ spring:
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+  data:
+    redis:
+      host: ${RIDEX_REDIS_HOST:localhost}
+      port: ${RIDEX_REDIS_PORT:6380}
 management:
   endpoints:
     web:
@@ -38,6 +42,7 @@ logging:
 ridex:
   ride:
     event-signing-secret: ${RIDEX_RIDE_EVENT_SECRET}
+    post-acceptance-cancellation-fee-paise: ${RIDEX_CANCELLATION_FEE_PAISE}
   onboarding:
     event-signing-secret: ${RIDEX_ONBOARDING_EVENT_SECRET}
   security:

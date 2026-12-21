@@ -21,7 +21,9 @@ public class RideService {
     private final RideOutboxService outbox;
     private final ObjectMapper json;
     private final RideStateMachine states;
-    public RideService(JdbcTemplate db,PricingService pricing,RideOutboxService outbox,ObjectMapper json,RideStateMachine states){this.db=db;this.pricing=pricing;this.outbox=outbox;this.json=json;this.states=states;}
+    private final com.ridex.gateway.matching.RealtimePublisher realtime;
+    private final long postAcceptanceCancellationFeePaise;
+    public RideService(JdbcTemplate db,PricingService pricing,RideOutboxService outbox,ObjectMapper json,RideStateMachine states,com.ridex.gateway.matching.RealtimePublisher realtime,@org.springframework.beans.factory.annotation.Value("${ridex.ride.post-acceptance-cancellation-fee-paise}") long postAcceptanceCancellationFeePaise){this.db=db;this.pricing=pricing;this.outbox=outbox;this.json=json;this.states=states;this.realtime=realtime;if(postAcceptanceCancellationFeePaise<0)throw new IllegalArgumentException("negative cancellation fee");this.postAcceptanceCancellationFeePaise=postAcceptanceCancellationFeePaise;}
 
     @Transactional
     public RideView create(UUID passenger,RideRequest request,String correlation){
@@ -46,11 +48,19 @@ public class RideService {
         RideView current=get(passenger,id,false);
         states.validate(current.status(),"CANCELLED_BY_PASSENGER","PASSENGER");
         OffsetDateTime now=OffsetDateTime.now(ZoneOffset.UTC);
-        int changed=db.update("update rides set status='CANCELLED_BY_PASSENGER',cancellation_actor='PASSENGER',cancellation_reason=?,cancelled_at=?,updated_at=?,version=version+1 where id=? and passenger_id=? and version=? and status in ('REQUESTED','SEARCHING_DRIVER')",
-            input.reason(),now,now,id,passenger,input.expectedVersion());
+        long cancellationFee=Set.of("DRIVER_ASSIGNED","DRIVER_ARRIVING","DRIVER_WAITING").contains(current.status())?postAcceptanceCancellationFeePaise:0;
+        int changed=db.update("update rides set status='CANCELLED_BY_PASSENGER',cancellation_actor='PASSENGER',cancellation_reason=?,cancellation_fee_paise=?,cancelled_at=?,updated_at=?,version=version+1 where id=? and passenger_id=? and version=? and status in ('REQUESTED','SEARCHING_DRIVER','DRIVER_ASSIGNED','DRIVER_ARRIVING','DRIVER_WAITING')",
+            input.reason(),cancellationFee,now,now,id,passenger,input.expectedVersion());
         if(changed!=1)throw new IllegalStateException("ride version conflict");
         audit(id,passenger,"RIDE_CANCELLED",current.status(),"CANCELLED_BY_PASSENGER",input.reason(),correlation,now);
-        outbox.enqueue(id,"RideCancelled",correlation,id.toString(),Map.of("rideId",id.toString(),"status","CANCELLED_BY_PASSENGER","cancellationActor","PASSENGER","cancellationFeePaise",0));
+        db.update("update driver_offers set status='CANCELLED',decided_at=?,version=version+1 where ride_id=? and status='PENDING'",now,id);
+        var assigned=db.queryForList("select driver_id from ride_assignments where ride_id=? and active=true",UUID.class,id);
+        if(!assigned.isEmpty()){
+            db.update("update ride_assignments set active=false,released_at=?,version=version+1 where ride_id=?",now,id);
+            db.update("update driver_availability set state='ONLINE',updated_at=?,version=version+1 where driver_id=? and state='BUSY'",now,assigned.get(0));
+        }
+        outbox.enqueue(id,"RideCancelled",correlation,id.toString(),Map.of("rideId",id.toString(),"status","CANCELLED_BY_PASSENGER","cancellationActor","PASSENGER","cancellationFeePaise",cancellationFee));
+        realtime.ride(id,"CANCELLED_BY_PASSENGER");
         return get(passenger,id,false);
     }
 
@@ -75,6 +85,22 @@ public class RideService {
         String sql="select * from rides where id=?"+(admin?"":" and passenger_id=?");
         List<RideView> rows=db.query(sql,(rs,n)->map(rs),admin?new Object[]{id}:new Object[]{id,actor});
         if(rows.isEmpty())throw new NoSuchElementException("ride not found");
+        return rows.get(0);
+    }
+    public record AssignedDriver(UUID driverId,String vehicleCategory){}
+    public record Tracking(UUID rideId,String status,UUID driverId,Double latitude,Double longitude,OffsetDateTime locationAt){}
+    public AssignedDriver assignedDriver(UUID passenger,UUID rideId){
+        RideView ride=get(passenger,rideId,false);
+        if(Set.of("REQUESTED","SEARCHING_DRIVER","CANCELLED_BY_SYSTEM","FAILED").contains(ride.status()))throw new NoSuchElementException("driver not assigned");
+        var rows=db.query("select driver_id,category from rides where id=? and passenger_id=? and driver_id is not null",(r,n)->new AssignedDriver((UUID)r.getObject(1),r.getString(2)),rideId,passenger);
+        if(rows.isEmpty())throw new NoSuchElementException("driver not assigned");
+        return rows.get(0);
+    }
+    public Tracking tracking(UUID passenger,UUID rideId){
+        RideView ride=get(passenger,rideId,false);
+        if(!Set.of("DRIVER_ASSIGNED","DRIVER_ARRIVING","DRIVER_WAITING","RIDE_STARTED").contains(ride.status()))throw new NoSuchElementException("active tracking not available");
+        var rows=db.query("select r.driver_id,a.latitude,a.longitude,a.location_at from rides r join driver_availability a on a.driver_id=r.driver_id where r.id=? and r.passenger_id=?",(r,n)->new Tracking(rideId,ride.status(),(UUID)r.getObject(1),r.getObject(2)==null?null:((Number)r.getObject(2)).doubleValue(),r.getObject(3)==null?null:((Number)r.getObject(3)).doubleValue(),r.getObject(4,OffsetDateTime.class)),rideId,passenger);
+        if(rows.isEmpty())throw new NoSuchElementException("tracking not available");
         return rows.get(0);
     }
 

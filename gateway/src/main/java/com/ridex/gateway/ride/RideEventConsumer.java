@@ -30,7 +30,7 @@ public class RideEventConsumer {
             ||!record.key().equals(event.path("aggregateId").asText())||!"Ride".equals(event.path("aggregateType").asText()))
             throw new IllegalArgumentException("invalid ride event envelope");
         String type=event.path("eventType").asText();
-        if(!Set.of("RideRequested","RideCancelled").contains(type)||event.path("correlationId").asText().isBlank()
+        if(!Set.of("RideRequested","RideCancelled","RideMatchingStarted","DriverOfferCreated","DriverOfferAccepted","DriverOfferRejected","DriverOfferExpired","DriverAssigned","DriverArrived","RideStarted","RideCompleted","NoDriverFound").contains(type)||event.path("correlationId").asText().isBlank()
             ||event.path("causationId").asText().isBlank()||!event.path("data").isObject()
             ||!event.path("aggregateId").asText().equals(event.path("data").path("rideId").asText())
             ||!event.path("consumers").isArray()||event.path("consumers").size()!=1
@@ -43,10 +43,12 @@ public class RideEventConsumer {
             if(!"REQUESTED".equals(data.path("status").asText())
                 ||!Set.of("BIKE","MINI","SEDAN").contains(data.path("category").asText())
                 ||data.path("pricingVersion").asText().isBlank())throw new IllegalArgumentException("invalid ride request event data");
-        }else if(!Set.of("CANCELLED_BY_PASSENGER","CANCELLED_BY_SYSTEM").contains(data.path("status").asText())
-            ||!Set.of("PASSENGER","SYSTEM").contains(data.path("cancellationActor").asText())
+        }else if("RideCancelled".equals(type)&&(!Set.of("CANCELLED_BY_PASSENGER","CANCELLED_BY_SYSTEM","CANCELLED_BY_DRIVER").contains(data.path("status").asText())
+            ||!Set.of("PASSENGER","SYSTEM","DRIVER").contains(data.path("cancellationActor").asText())
             ||(data.path("cancellationFeePaise").isMissingNode())||!data.path("cancellationFeePaise").canConvertToLong()
-            ||data.path("cancellationFeePaise").asLong()<0)throw new IllegalArgumentException("invalid ride cancellation event data");
+            ||data.path("cancellationFeePaise").asLong()<0))throw new IllegalArgumentException("invalid ride cancellation event data");
+        if(Set.of("DriverOfferCreated","DriverOfferAccepted","DriverOfferRejected","DriverOfferExpired").contains(type))UUID.fromString(data.path("offerId").asText());
+        if(Set.of("DriverOfferCreated","DriverAssigned").contains(type))UUID.fromString(data.path("driverId").asText());
         UUID eventId=UUID.fromString(event.path("eventId").asText());
         UUID.fromString(record.key());OffsetDateTime.parse(event.path("occurredAt").asText());
         String product=db.execute((java.sql.Connection c)->c.getMetaData().getDatabaseProductName());

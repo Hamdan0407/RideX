@@ -43,3 +43,16 @@ The authoritative Release 3 decision and exact final validation result are in `d
 | NFR-008 | versioned API/event and logical Pricing/Ride ownership | ADR-006, API/event contract addendum | Flyway V9–V10 | Release4PostgresKafkaTests, PostgresMigrationTests |
 
 This Release 4 mapping covers only the Ride and Pricing parts of the broad FR ranges. Matching, trip progress, final fare, payment and other future parts remain assigned to later releases. The Release 4 quality-gate report is authoritative for actual test results and decision.
+## Release 5 implementation traceability
+
+| Requirement | Implementation / contract | Migration | Direct verification |
+|---|---|---|---|
+| FR-012 matching and expiring offers | `MatchingService`, `MatchingController`; Release 5 API/event addenda | V11 | `Release5MatchingFlowTests` (full flow, rejection, expiry), `Release5PostgisRedisTests` (concurrent assignment, worker reservation, local load) |
+| FR-013/FR-014 ride transitions and duplicate commands | `RideStateMachine`, `TripService`, `RideService`, `RideCommandExecutor`; state-machine document | V11 | `Release5MatchingFlowTests`, `Release5ApiRideFlowTests` (HTTP lifecycle), `Release5ApiSecurityTests` (persisted key/version), `Release5PostgisRedisTests` (assignment race) |
+| FR-015 location and real-time status | `DriverPresenceService`, `PresenceRecoveryJob`, `TrackingSocketConfig`, `RealtimePublisher`; Release 5 design | V11–V13 | `Release5DriverPresenceTests`, `Release5PostgisRedisTests` (PostGIS, Redis recovery, load), `Release5WebSocketTests` |
+| FR-016 cancellation and audit | `RideService`, `TripService`, Ride outbox; Release 5 API/event addenda | V9, V11 | `Release5MatchingFlowTests` (configured post-acceptance fee, driver reason, assignment release), `Release4RideFlowTests` |
+| FR-027 final fare | `PricingService.finalFare`, `TripService`, `DriverPresenceService`; state-machine document | V11, V13 | `Release5MatchingFlowTests` (actual distance/duration and positive final fare); route-provider and distance accuracy validation remain pre-launch |
+| NFR-004/NFR-005 security/privacy | Driver-role controllers, ride ownership checks, restricted tracking topic; Release 5 design | V11–V12 | `Release5ApiSecurityTests`, `Release5DriverPresenceTests`, `Release5WebSocketTests`, `OnboardingSecurityTests` |
+| NFR-006/NFR-007 reliability/observability | Signed Ride/Driver transactional outbox, inbox and Kafka publisher; `RealtimePublisher`; health/metrics | V9, V11–V13 | `Release5EventContractTests`, `Release5KafkaDeliveryTests`, `Release5PostgisRedisTests` (recovery), `Release4OutboxReliabilityTests`, `Release5ApiSecurityTests` (health/metrics) |
+
+The Release 5 quality-gate report records the final test counts and decision. This matrix maps implementation and intended direct verification; it is not itself approval.

@@ -31,6 +31,10 @@ public class RideController {
     public Page<AuditView> timeline(Authentication auth,@PathVariable UUID id,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size){
         UUID actor=UUID.fromString(auth.getName());limits.check(actor,"timeline",60);return rides.timeline(actor,id,admin(auth),page,size);
     }
+    @GetMapping("/{id}/driver")
+    public RideService.AssignedDriver assignedDriver(Authentication auth,@PathVariable UUID id){return rides.assignedDriver(UUID.fromString(auth.getName()),id);}
+    @GetMapping("/{id}/tracking")
+    public RideService.Tracking tracking(Authentication auth,@PathVariable UUID id){return rides.tracking(UUID.fromString(auth.getName()),id);}
     @GetMapping
     public Page<RideView> history(Authentication auth,@RequestParam(required=false) String status,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="createdAt,desc") String sort){
         if(admin(auth))throw new IllegalArgumentException("admin ride search is not available in this increment");

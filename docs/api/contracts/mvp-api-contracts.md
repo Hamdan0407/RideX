@@ -158,3 +158,25 @@ Release 4 authorization selects `POST /api/v1/rides/estimate` as the estimate ro
 | POST `/api/v1/rides/{rideId}/cancel` | `{reason,expectedVersion}` and `Idempotency-Key` | updated Ride view | owning PASSENGER; 200; 10/min; 404 foreign ride; 409 terminal/version conflict |
 
 Ride view contains `id`, `passengerId`, `vehicleCategory`, `pickup`, `destination`, `status`, `estimate`, `cancellationFee` (paise), `cancellationActor`, `cancellationReason`, `cancelledAt`, `createdAt`, `updatedAt`, `version`, and `correlationId`. All responses use `X-Correlation-Id`; errors use `{code,message,details,correlationId}`. ADMIN read by ID is allowed. SUPPORT_AGENT ride read requires case scope under the access matrix; because Release 4 has no support-case workflow, SUPPORT_AGENT receives 403. ADMIN mutation and driver-assigned operations are future work. The estimate route calculates distance/duration server side using the provisional route baseline in the pricing design; launch provider validation remains required.
+### Release 5 matching and trip API addendum
+
+All paths below are prefixed `/api/v1`. JSON error responses use the existing `{code,message,details,correlationId}` envelope. Bearer JWT and server-side ownership checks apply. Driver commands use the authenticated subject to resolve the driver; callers cannot supply another driver ID. New Release 5 POST commands require `Idempotency-Key` (8–100 allowed characters) and numeric `If-Match` row version. Replaying the same key and body returns the stored response; a mismatched key use or stale version returns 409. `Release5ApiRideFlowTests`, `Release5ApiSecurityTests`, and `Release5DriverPresenceTests` verify these contracts.
+
+| Method and path | Role | Request | Response and rule |
+|---|---|---|---|
+| POST `/drivers/me/online` | DRIVER | empty | Presence `{driverId,state,lastSeenAt,locationAt,version}`; approved driver only |
+| POST `/drivers/me/offline` | DRIVER | empty | Presence; BUSY driver denied |
+| GET `/drivers/me/availability` | DRIVER | empty | Own presence |
+| POST `/drivers/me/location` | DRIVER | `{latitude,longitude,observedAt}` | Own presence; finite coordinate bounds, timestamp within 60 seconds of server time and no more than five seconds ahead, two-second update throttle, online or busy only |
+| GET `/drivers/me/offers` | DRIVER | empty | Up to 100 own offers, newest first |
+| GET `/drivers/me/offers/{offerId}` | DRIVER | empty | Own offer or 404 |
+| POST `/drivers/me/offers/{offerId}/accept` | DRIVER | empty | `{rideId,driverId,status}`; 20-second expiry, atomic assignment, repeat acceptance returns current assignment |
+| POST `/drivers/me/offers/{offerId}/reject` | DRIVER | empty | Own offer; repeat rejection returns prior result; matcher advances on next poll |
+| POST `/drivers/me/rides/{rideId}/arrive` | DRIVER | empty | Assigned driver's trip state; moves to DRIVER_WAITING |
+| POST `/drivers/me/rides/{rideId}/start` | DRIVER | empty | Assigned driver's trip state; moves to RIDE_STARTED |
+| POST `/drivers/me/rides/{rideId}/complete` | DRIVER | empty | Assigned driver's trip state; moves to RIDE_COMPLETED |
+| POST `/drivers/me/rides/{rideId}/cancel` | DRIVER | `{reason}` (nonblank, at most 500 characters) | Assigned driver's trip state; moves to CANCELLED_BY_DRIVER where allowed, retaining the reason in the ride and audit |
+| GET `/rides/{rideId}/driver` | PASSENGER | empty | `{driverId,vehicleCategory}` from the owned ride's assignment; no driver legal name or document data |
+| GET `/rides/{rideId}/tracking` | PASSENGER | empty | Current driver coordinates only while the owned ride is active |
+
+The existing passenger ride GET and cancellation commands remain versioned. Cancellation now permits pre-start assigned states, releases an active assignment, cancels pending offers, and publishes `RideCancelled`. A passenger cancellation after assignment records the configured `RIDEX_CANCELLATION_FEE_PAISE` in the ride and event; cancellation before assignment and driver/system cancellations record zero. The test profile uses a 2,500-paise fixture, while the approved launch fee remains to be configured. Arrival, start, completion, rejection, and acceptance are state-idempotent; stale or invalid state returns 409, unauthorized role returns 403, and an unrelated offer or ride returns 404. The Release 5 gate result and test counts are in the quality-gate report.
