@@ -74,3 +74,18 @@ Driver presence events `DriverOnline`, `DriverOffline`, and `DriverLocationUpdat
 Ride events `RideMatchingStarted`, `DriverOfferCreated`, `DriverOfferAccepted`, `DriverOfferRejected`, `DriverOfferExpired`, `DriverAssigned`, `DriverArrived`, `RideStarted`, `RideCompleted`, and `NoDriverFound` use `ridex.ride.v1`, aggregate type `Ride`, producer `ride-service`, ride UUID partition key, and the existing Ride outbox and audit consumer. Every payload carries `rideId`. Offer events carry `offerId`; offer creation and assignment carry `driverId`; lifecycle events carry the resulting status. `RideCancelled` also supports `CANCELLED_BY_DRIVER` with actor `DRIVER` and remains compatible with the Release 4 passenger/system payloads. The cancellation fee field is zero before assignment and for driver/system cancellation; passenger cancellation after assignment carries the configured fee. No payload carries passenger contact details, raw documents, payment data or route coordinates.
 
 The existing `eventId`, `eventType`, `eventVersion`, `topic`, `producer`, `consumers`, `correlationId`, `causationId`, `aggregateId`, `aggregateType`, `occurredAt`, `partitionKey`, `data`, and signature envelope remains unchanged. Audit consumers insert the event-ID inbox row and receipt in one transaction; duplicate delivery produces no second receipt. `Release5EventContractTests` verifies the new producer/consumer contracts, and `Release5KafkaDeliveryTests` verifies real Kafka acknowledgement and persistent deduplication.
+
+### Release 6 finance, rating, and notification events
+
+`ridex.finance.v1`, `ridex.rating.v1`, and `ridex.notification.v1` preserve the signed v1 envelope. Producers are `finance-service`, `rating-service`, and `notification-service`; aggregate types are Payment, Rating, and Notification. The aggregate UUID is the partition key. The Release 6 outbox is committed with the domain mutation, claimed with a lease, retried with bounded backoff, and marked PUBLISHED only after Kafka acknowledgement. Five failed sends enter FAILED. Audit consumer group `ridex-release6-audit-v1` uses the persistent event-ID inbox and writes one receipt per event. Invalid consumer records use the configured retry and DLQ handler.
+
+| Event | Required minimal data | Producer topic |
+|---|---|---|
+| PaymentInitiated, PaymentSucceeded, PaymentFailed | paymentId, rideId, status; amountPaise when initiated or succeeded | `ridex.finance.v1` |
+| RefundRequested, RefundCompleted | refundId, paymentId, amountPaise, status; rideId on completion | `ridex.finance.v1` |
+| RefundFailed | refundId, paymentId, rideId, amountPaise, status | `ridex.finance.v1` |
+| PayoutCompleted | payoutId, paymentId, rideId, amountPaise, status | `ridex.finance.v1` |
+| RatingSubmitted | ratingId, rideId, score | `ridex.rating.v1` |
+| NotificationRequested | notificationId, recipientId, type | `ridex.notification.v1` |
+
+Notification group `ridex-notification-v1` consumes signed `ridex.ride.v1` and `ridex.finance.v1` events independently, persists a notification event-ID inbox row with notification requests, and sends only to registered recipient devices. The outbox payloads exclude passwords, contact details, raw documents, device tokens, card data, and route coordinates. Additive fields are compatible within v1; breaking changes require a new version/topic.
