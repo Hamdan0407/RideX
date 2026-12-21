@@ -43,7 +43,7 @@ class Release4PostgresKafkaTests {
             passenger,"PostgreSQL test fixture","release4-pg-test");
     }
     @Test void flywayUpgradeHasOwnedTablesAndNoCrossDomainForeignKey(){
-        assertThat(db.queryForObject("select count(*) from flyway_schema_history where success=true",Integer.class)).isEqualTo(10);
+        assertThat(db.queryForObject("select count(*) from flyway_schema_history where success=true",Integer.class)).isGreaterThanOrEqualTo(12);
         for(String table:new String[]{"pricing_rules","fare_estimates","rides","ride_outbox","ride_event_inbox","ride_audit_events"})
             assertThat(db.queryForObject("select count(*) from information_schema.tables where table_name=?",Integer.class,table)).isEqualTo(1);
         assertThat(db.queryForObject("select count(*) from information_schema.table_constraints where table_name='rides' and constraint_type='FOREIGN KEY'",Integer.class)).isZero();

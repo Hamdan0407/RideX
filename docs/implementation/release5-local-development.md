@@ -1,0 +1,13 @@
+# Release 5 local dependencies
+
+`compose.yaml` is for local development only. Its `ridex_local_only` password is deliberately non-production and must never be used for deployment. Application JWT and event-signing secrets must be supplied separately through environment variables; they have no runtime defaults.
+
+From the repository root run `docker compose up -d` and `docker compose ps`. Wait until PostgreSQL/PostGIS, Redis and Kafka show `healthy`. Stop with `docker compose down`; use `docker compose down -v` only when intentionally discarding local data. Named volumes retain data across normal restarts.
+
+The host endpoints are PostgreSQL `localhost:5544` (database `ridex`, user `ridex_local`), Redis `localhost:6380`, and Kafka `localhost:19094`. Configure the gateway with `RIDEX_DB_URL=jdbc:postgresql://localhost:5544/ridex`, `RIDEX_DB_USERNAME=ridex_local`, `RIDEX_DB_PASSWORD=ridex_local_only`, `RIDEX_REDIS_HOST=localhost`, `RIDEX_REDIS_PORT=6380`, and `RIDEX_KAFKA_BOOTSTRAP_SERVERS=localhost:19094`. Set `RIDEX_JWT_SECRET`, `RIDEX_RIDE_EVENT_SECRET`, and `RIDEX_ONBOARDING_EVENT_SECRET` to distinct local test secrets; do not commit them. Set `RIDEX_CANCELLATION_FEE_PAISE` to the approved post-acceptance fee. The test profile uses a 2,500-paise fixture; this is not an approved Chennai launch rate.
+
+The Docker CLI may require `C:\Users\Hamdaan\AppData\Local\Programs\DockerDesktop\resources\bin` on `PATH` in the Codex process. This is also where Docker's credential helper is located.
+
+## Local integration verification
+
+From `gateway`, run `mvn -B verify` with Java 21 and these test environment variables pointing at the Compose services: `RIDEX_TEST_POSTGIS_URL=jdbc:postgresql://127.0.0.1:5544/ridex`, `RIDEX_TEST_POSTGIS_USER=ridex_local`, `RIDEX_TEST_POSTGIS_PASSWORD=ridex_local_only`, `RIDEX_TEST_REDIS=true`, and `RIDEX_TEST_KAFKA_BOOTSTRAP=127.0.0.1:19094`. The old Release 3/4 PostgreSQL tests additionally use `RIDEX_TEST_POSTGRES_URL=jdbc:postgresql://127.0.0.1:5544/ridex_release3_test` and `RIDEX_TEST_DB_PASSWORD=ridex_local_only`. For that isolated local test database, create the local `postgres` test role and database once with `docker compose exec -T postgres psql -U ridex_local -d ridex -c "CREATE ROLE postgres LOGIN SUPERUSER PASSWORD 'ridex_local_only'"` and `docker compose exec -T postgres psql -U ridex_local -d ridex -c "CREATE DATABASE ridex_release3_test OWNER postgres"`. These credentials are test-only. The older standalone restart tests use a separate process-based harness and remain optional for this Compose profile; Release 5 recovery paths are exercised by the Docker-backed tests.

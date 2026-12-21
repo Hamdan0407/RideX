@@ -2,13 +2,16 @@ spring:
   datasource:
     url: jdbc:h2:mem:ridex_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
     username: sa
-    password:
+    password: ${RIDEX_TEST_DB_PASSWORD:}
     driver-class-name: org.h2.Driver
   flyway:
     enabled: true
 ridex:
+  matching:
+    enabled: false
   ride:
     event-signing-secret: test-only-ride-event-signature-key-0123456789
+    post-acceptance-cancellation-fee-paise: 2500
     publisher-enabled: false
     consumer-enabled: false
   onboarding:

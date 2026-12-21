@@ -42,6 +42,8 @@ public class GlobalExceptionHandler {
     ResponseEntity<ApiError> duplicate(Exception ex,HttpServletRequest request) {return error(HttpStatus.CONFLICT,"CONFLICT","Resource already exists",null,request);}
     @ExceptionHandler(IdentityService.UnauthorizedException.class)
     ResponseEntity<ApiError> unauthorized(Exception ex, HttpServletRequest request) { return error(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", ex.getMessage(), null, request); }
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    ResponseEntity<ApiError> forbidden(Exception ex,HttpServletRequest request){return error(HttpStatus.FORBIDDEN,"FORBIDDEN","Access denied",null,request);}
     @ExceptionHandler(NoSuchElementException.class)
     ResponseEntity<ApiError> missing(Exception ex, HttpServletRequest request) { return error(HttpStatus.NOT_FOUND, "NOT_FOUND", "Resource not found", null, request); }
     @ExceptionHandler(EmptyResultDataAccessException.class)

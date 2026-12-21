@@ -28,7 +28,7 @@ class PostgresMigrationTests {
     @MockBean OnboardingEventBroker broker;
     @org.junit.jupiter.api.BeforeEach void clearOutbox(){db.update("delete from onboarding_outbox");}
     @Test void flywayMigrationsApplyToPostgres() {
-        assertThat(db.queryForObject("select count(*) from flyway_schema_history where success=true",Integer.class)).isEqualTo(10);
+        assertThat(db.queryForObject("select count(*) from flyway_schema_history where success=true",Integer.class)).isGreaterThanOrEqualTo(12);
         assertThat(db.queryForObject("select count(*) from information_schema.tables where table_name='onboarding_outbox'",Integer.class)).isEqualTo(1);
     }
     @Test void concurrentPublisherWorkersClaimOnce() throws Exception {

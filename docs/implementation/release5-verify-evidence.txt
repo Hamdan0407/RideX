@@ -1,0 +1,35 @@
+Release 5 complete verification, gateway, Java 21, Docker-backed PostgreSQL/PostGIS, Redis and Kafka
+Command: mvn -B verify
+Date: 2026-12-21
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 51.07 s -- in com.ridex.gateway.DriverOnboardingFlowTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.443 s -- in com.ridex.gateway.DriverStatusRulesTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.826 s -- in com.ridex.gateway.GatewayApplicationTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.107 s -- in com.ridex.gateway.IdentityIntegrationTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 19.87 s -- in com.ridex.gateway.KafkaDeliveryTests
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 21.62 s -- in com.ridex.gateway.OnboardingOutboxTests
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.076 s -- in com.ridex.gateway.OnboardingSecurityTests
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 31.61 s -- in com.ridex.gateway.PostgresKafkaDeliveryTests
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.511 s -- in com.ridex.gateway.PostgresMigrationTests
+[WARNING] Tests run: 1, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 0.001 s -- in com.ridex.gateway.PostgresRestartTests
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.99 s -- in com.ridex.gateway.Release3ApiContractTests
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 27.42 s -- in com.ridex.gateway.Release3EventConsumerContractTests
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.732 s -- in com.ridex.gateway.Release4OutboxReliabilityTests
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.50 s -- in com.ridex.gateway.Release4PostgresKafkaTests
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.613 s -- in com.ridex.gateway.Release4PricingAndContractTests
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.834 s -- in com.ridex.gateway.Release4RideFlowTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.812 s -- in com.ridex.gateway.Release5ApiRideFlowTests
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.429 s -- in com.ridex.gateway.Release5ApiSecurityTests
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.242 s -- in com.ridex.gateway.Release5DriverPresenceTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.146 s -- in com.ridex.gateway.Release5EventContractTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.26 s -- in com.ridex.gateway.Release5KafkaDeliveryTests
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.497 s -- in com.ridex.gateway.Release5MatchingFlowTests
+2026-12-21T12:51:48.592+05:30  INFO 13856 --- [           main] c.r.gateway.Release5PostgisRedisTests    : Release5 local load smoke 100 location updates, 100 matching attempts, 500 Redis GEO searches elapsedMs=39669
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 52.24 s -- in com.ridex.gateway.Release5PostgisRedisTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 19.77 s -- in com.ridex.gateway.Release5RedisFailureTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 17.57 s -- in com.ridex.gateway.Release5WebSocketTests
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.681 s -- in com.ridex.gateway.ServiceBoundaryTests
+[WARNING] Tests run: 2, Failures: 0, Errors: 0, Skipped: 2, Time elapsed: 0 s -- in com.ridex.gateway.StandaloneKafkaRestartTests
+[WARNING] Tests run: 103, Failures: 0, Errors: 0, Skipped: 3
+[INFO] BUILD SUCCESS
+[INFO] Total time:  06:39 min
+[INFO] Finished at: 2026-12-21T12:52:48+05:30

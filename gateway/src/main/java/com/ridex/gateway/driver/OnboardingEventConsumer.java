@@ -84,7 +84,8 @@ public class OnboardingEventConsumer {
                 if(!java.util.Set.of("BIKE","MINI","SEDAN").contains(data.path("category").asText()))
                     throw new IllegalArgumentException("invalid vehicle category");
             }
-            case "VehicleApproved","VehicleRejected","DriverApproved","DriverRejected" -> { }
+            case "VehicleApproved","VehicleRejected","DriverApproved","DriverRejected","DriverOnline","DriverOffline" -> { }
+            case "DriverLocationUpdated" -> OffsetDateTime.parse(data.path("locationAt").asText());
             default -> throw new IllegalArgumentException("unsupported onboarding event type");
         }
     }
