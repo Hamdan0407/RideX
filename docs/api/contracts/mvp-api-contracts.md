@@ -180,3 +180,25 @@ All paths below are prefixed `/api/v1`. JSON error responses use the existing `{
 | GET `/rides/{rideId}/tracking` | PASSENGER | empty | Current driver coordinates only while the owned ride is active |
 
 The existing passenger ride GET and cancellation commands remain versioned. Cancellation now permits pre-start assigned states, releases an active assignment, cancels pending offers, and publishes `RideCancelled`. A passenger cancellation after assignment records the configured `RIDEX_CANCELLATION_FEE_PAISE` in the ride and event; cancellation before assignment and driver/system cancellations record zero. The test profile uses a 2,500-paise fixture, while the approved launch fee remains to be configured. Arrival, start, completion, rejection, and acceptance are state-idempotent; stale or invalid state returns 409, unauthorized role returns 403, and an unrelated offer or ride returns 404. The Release 5 gate result and test counts are in the quality-gate report.
+
+### Release 6 finance and engagement API addendum
+
+The Release 6 commands use the same `/api/v1` prefix, correlation header, error envelope, and persisted `Idempotency-Key` convention. Money is integer paise in INR. Payment and refund records never expose credentials, device tokens, or raw provider callbacks. A payment can be created only after the owned ride is completed and has a final fare. Cash begins `PENDING` and becomes `CAPTURED` only after the assigned driver confirms collection; online payment begins `PENDING`, receives a Razorpay order asynchronously, and changes state only on a verified provider webhook. A configured category commission rule is required. No production rate or commission is hardcoded.
+
+| Method and path | Authorization | Request and result | Rule |
+|---|---|---|---|
+| POST `/payments` | PASSENGER | `{rideId,method:CASH\|RAZORPAY}` → Payment | Completed owned ride, one payment per ride, idempotency key |
+| GET `/payments/{id}` | owning PASSENGER | Payment | Other passenger receives 404 |
+| POST `/payments/{id}/retry` | owning PASSENGER | `If-Match`, idempotency key → Payment | FAILED online attempt only; new provider order and preserved attempt history |
+| POST `/payments/{id}/cash-collected` | assigned DRIVER | `If-Match`, idempotency key → Payment | Own completed ride; pending cash only; ledger and outbox atomic |
+| POST `/payments/callbacks/razorpay` | signed provider | Raw webhook, `X-Razorpay-Signature`, `X-Razorpay-Event-Id` → Payment | HMAC over raw bytes, event-ID dedup, provider amount/currency/reference match |
+| POST `/payments/{id}/refunds` | ADMIN or SUPPORT_AGENT | `{amountPaise,reason}` → Refund | Captured payment; total pending/completed refunds cannot exceed capture; audit |
+| POST `/payments/{id}/refunds/{refundId}/settle-cash` | ADMIN or SUPPORT_AGENT | `{reference}` → Refund | Recorded cash disbursement reference, ledger and audit |
+| POST `/payments/{id}/payouts/settle` | ADMIN | `{reference}` → Payout | Pending payout only; unique settlement reference, ledger and audit |
+| POST `/finance/commissions/{category}` | ADMIN | `{basisPoints,reason}`, `If-Match` → Rule | Bike/Mini/Sedan, 0–10000 basis points, version conflict 409, immutable activation audit |
+| POST `/rides/{rideId}/ratings` | owning PASSENGER or assigned DRIVER | `{score:1..5,comment?}` → Rating | Completed ride, at most one rating per party; same content replay returns existing |
+| GET `/notifications` | authenticated recipient | `page,size` → own Notification list | Page starts at 0, size 1–100, no device token exposed |
+| POST `/notifications/devices` | authenticated recipient | `{token}` → registration acknowledgement | Encrypted token storage; idempotency key |
+| POST `/notifications/devices/revoke` | authenticated recipient | `{token}` → revocation acknowledgement | Own token only; idempotency key |
+
+Razorpay order creation and refund submission are asynchronous. The returned payment may have a null `providerReference` until the order is accepted. `SENT` notification status means FCM accepted the message, not that the phone displayed it. Provider credentials, commission values, and FCM service-account credentials are deployment configuration; test fixtures are not launch values.

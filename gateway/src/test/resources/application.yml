@@ -7,6 +7,16 @@ spring:
   flyway:
     enabled: true
 ridex:
+  release6:
+    event-signing-secret: test-only-release6-event-signature-key-0123456789
+    razorpay-webhook-secret: test-only-razorpay-webhook-signature-key-0123456789
+    notification-token-key: test-only-notification-token-key-1234567890
+    publisher-enabled: false
+    consumer-enabled: false
+    order-job-enabled: false
+    refund-job-enabled: false
+    notification-consumer-enabled: false
+    notification-job-enabled: false
   matching:
     enabled: false
   ride:
