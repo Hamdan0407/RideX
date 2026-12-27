@@ -40,6 +40,12 @@ logging:
   pattern:
     level: "%5p [correlationId=%X{correlationId}]"
 ridex:
+  release6:
+    event-signing-secret: ${RIDEX_RELEASE6_EVENT_SECRET}
+    razorpay-webhook-secret: ${RIDEX_RAZORPAY_WEBHOOK_SECRET:}
+    razorpay-key-id: ${RIDEX_RAZORPAY_KEY_ID:}
+    razorpay-key-secret: ${RIDEX_RAZORPAY_KEY_SECRET:}
+    notification-token-key: ${RIDEX_NOTIFICATION_TOKEN_KEY}
   ride:
     event-signing-secret: ${RIDEX_RIDE_EVENT_SECRET}
     post-acceptance-cancellation-fee-paise: ${RIDEX_CANCELLATION_FEE_PAISE}

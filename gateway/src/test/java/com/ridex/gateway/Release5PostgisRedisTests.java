@@ -130,7 +130,7 @@ class Release5PostgisRedisTests {
             var release4=org.flywaydb.core.Flyway.configure().dataSource(url,user,password).schemas(schema).defaultSchema(schema).locations("classpath:db/migration").target("10").load();
             release4.migrate();
             assertThat(db.queryForObject("select count(*) from "+schema+".flyway_schema_history where success=true and version is not null",Integer.class)).isEqualTo(10);
-            var release5=org.flywaydb.core.Flyway.configure().dataSource(url,user,password).schemas(schema).defaultSchema(schema).locations("classpath:db/migration").load();
+            var release5=org.flywaydb.core.Flyway.configure().dataSource(url,user,password).schemas(schema).defaultSchema(schema).locations("classpath:db/migration").target("13").load();
             release5.migrate();
             assertThat(db.queryForObject("select count(*) from "+schema+".flyway_schema_history where success=true and version is not null",Integer.class)).isEqualTo(13);
             assertThat(db.queryForObject("select count(*) from information_schema.columns where table_schema=? and table_name='driver_availability' and column_name='position'",Integer.class,schema)).isEqualTo(1);

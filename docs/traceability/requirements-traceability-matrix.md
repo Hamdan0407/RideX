@@ -56,3 +56,18 @@ This Release 4 mapping covers only the Ride and Pricing parts of the broad FR ra
 | NFR-006/NFR-007 reliability/observability | Signed Ride/Driver transactional outbox, inbox and Kafka publisher; `RealtimePublisher`; health/metrics | V9, V11–V13 | `Release5EventContractTests`, `Release5KafkaDeliveryTests`, `Release5PostgisRedisTests` (recovery), `Release4OutboxReliabilityTests`, `Release5ApiSecurityTests` (health/metrics) |
 
 The Release 5 quality-gate report records the final test counts and decision. This matrix maps implementation and intended direct verification; it is not itself approval.
+
+## Release 6 implementation traceability
+
+| Requirement | Implementation and contract | Migration | Verification |
+|---|---|---|---|
+| FR-020 payment authorization/capture | `PaymentService`, `PaymentController`, `RazorpayOrders`; Release 6 API/event addenda | V14 finance payments, ledger, outbox | `Release6FinanceRatingTests`, `Release6ApiSecurityTests`, `Release6PostgresKafkaTests` |
+| FR-021 callback idempotency, retry and audit | Raw-body HMAC, provider event-ID inbox, payment locks, stable attempt receipts, `finance_audit`; API-PAY-002 and retry addendum | V14 webhook inbox and audit; V16 payment attempts and reconciliation alerts | `Release6FinanceRatingTests`, `Release6ApiSecurityTests`, `Release6ReliabilityTests` |
+| FR-022 ride/payment notifications | `NotificationService`, encrypted `DeviceTokens`, FCM adapter, retry job; API-NOTIF-001 | V14 notifications, devices, inbox; V17 device audit | `Release6NotificationTests`, `Release6ReliabilityTests` |
+| FR-023 one rating per party | `RatingService`, owner and completed-ride checks; API-RATE-001, RatingSubmitted | V14 `ride_ratings` unique ride/role | `Release6FinanceRatingTests`, `Release6ApiSecurityTests` |
+| FR-028 configurable commission | `CommissionConfiguration` ADMIN/version/audit; `PaymentService` snapshots category basis points and calculates ledger split | V14 rules; V18 commission audit and payment snapshot | `Release6FinanceRatingTests`, `Release6ApiSecurityTests` |
+| FR-029 refunds, cash/online ledger and payout records | `PaymentService`, `RazorpayRefundJob`, refund callback, cash settlement and payout references; API-PAY-003 and Release 6 addendum | V14 refunds and balanced ledger; V15 payout settlement | `Release6FinanceRatingTests`, `Release6ReliabilityTests` |
+| NFR-004/NFR-005 security/privacy | Role/owner checks, webhook signature, token encryption, restricted responses, notification rate limits | V14 finance and notification ownership data; V19 rate limits | `Release6ApiSecurityTests`, `Release6NotificationTests` |
+| NFR-006/NFR-007 reliability/observability | `Release6Events` transactional outbox, acknowledgement, inbox, retry/FAILED and metrics | V14 outbox and inbox | `Release6PostgresKafkaTests`, `Release6ReliabilityTests`, `Release6EventContractTests` |
+
+The Release 6 quality-gate report is authoritative for actual results. This matrix does not itself declare approval or provider readiness.
