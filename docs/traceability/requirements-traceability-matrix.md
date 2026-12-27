@@ -71,3 +71,11 @@ The Release 5 quality-gate report records the final test counts and decision. Th
 | NFR-006/NFR-007 reliability/observability | `Release6Events` transactional outbox, acknowledgement, inbox, retry/FAILED and metrics | V14 outbox and inbox | `Release6PostgresKafkaTests`, `Release6ReliabilityTests`, `Release6EventContractTests` |
 
 The Release 6 quality-gate report is authoritative for actual results. This matrix does not itself declare approval or provider readiness.
+
+## Release 7 operations traceability
+
+| Requirement | Implementation and contract | Migration | Verification |
+|---|---|---|---|
+| API-SUPPORT-001; support cases and notes | `OperationsController`, `OperationsService`, `OperationsModels`; Release 7 API addendum | V20 support_cases, support_case_notes | `Release7OperationsTests` |
+| API-ADMIN-002; ride list and timeline | Operations read APIs with staff authorization and audit records | V20 ops_audit_logs | `Release7OperationsTests` |
+| NFR-004/NFR-005; RBAC, ownership, privacy | SecurityConfig role routing, ride ownership checks, internal-note filtering | V20 ownership and audit columns | `Release7OperationsTests` |

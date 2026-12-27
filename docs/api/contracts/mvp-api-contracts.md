@@ -52,6 +52,8 @@ Pagination: {page: integer, size: integer, totalElements: integer, totalPages: i
 | API-ADMIN-001 | POST `/admin/drivers/{driverId}/approve` or `/reject` | admin | reason for rejection → empty 200 | explicit approval/rejection; immutable audit |
 | API-ADMIN-002 | GET `/admin/rides` | admin/support | filters/page → Ride[]/Pagination | restricted fields; 30/min; audit access |
 
+Release 7 operations routes use `/api/v1`. Authenticated passengers and drivers may create and read their own support cases, add public notes, and close their cases. ADMIN and SUPPORT_AGENT may list, read, assign, resolve, and close cases, and add internal notes. `POST /support/cases` accepts an optional owned `rideId`, `category`, `subject`, `description`, and optional `priority`; `Idempotency-Key` can be supplied. A nonowner is denied. `GET /support/cases` lists scoped cases and `GET /support/cases/{caseId}` includes permitted notes. `POST /support/cases/{caseId}/notes` accepts `{note,internalOnly}`. Staff commands use `/assign`, `/resolve`, and `/close` on the same case path. ADMIN alone can read `/admin/audit-logs`. Staff can inspect `/admin/rides` or `/support/rides` and the matching `/{rideId}/timeline` route. Ride lists accept status, passengerId, driverId, page, and size filters.
+
 All path identifiers are UUIDs; money is non-negative integer minor INR units; coordinates are range-validated; pagination is bounded to 100. Provider callbacks return 200 only after durable idempotent acceptance.
 
 ## Release 3 onboarding administration
